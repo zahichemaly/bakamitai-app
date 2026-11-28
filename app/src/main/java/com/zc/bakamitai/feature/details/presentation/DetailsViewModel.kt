@@ -3,9 +3,16 @@ package com.zc.bakamitai.feature.details.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zc.bakamitai.common.domain.model.ShowSlug
+import com.zc.bakamitai.common.domain.model.TitleOverrides
+import com.zc.bakamitai.common.domain.usecase.ObserveTitleOverridesUseCase
 import com.zc.bakamitai.common.ui.component.error.mapper.toErrorUIModel
+import com.zc.bakamitai.common.ui.component.error.model.ErrorUIModel
+import com.zc.bakamitai.common.ui.mapper.overriddenFor
 import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
+import com.zc.bakamitai.feature.anilist.domain.model.AniListEntry
+import com.zc.bakamitai.feature.anilist.domain.usecase.ObserveAniListEntryUseCase
+import com.zc.bakamitai.feature.anilist.domain.usecase.RefreshAniListMediaUseCase
 import com.zc.bakamitai.feature.bookmarks.domain.model.ReleaseAlertsStatus
 import com.zc.bakamitai.feature.bookmarks.domain.usecase.GetReleaseAlertsStatusUseCase
 import com.zc.bakamitai.feature.bookmarks.domain.usecase.ObserveIsBookmarkedUseCase
@@ -13,8 +20,12 @@ import com.zc.bakamitai.feature.bookmarks.domain.usecase.ToggleBookmarkUseCase
 import com.zc.bakamitai.feature.details.domain.model.ShowOverview
 import com.zc.bakamitai.feature.details.domain.usecase.GetShowEpisodesUseCase
 import com.zc.bakamitai.feature.details.domain.usecase.GetShowOverviewUseCase
+import com.zc.bakamitai.feature.details.presentation.mapper.MediaInfoUIModelMapper
+import com.zc.bakamitai.feature.details.presentation.mapper.toAniListErrorUIModel
+import com.zc.bakamitai.feature.details.presentation.mapper.toCastPreviewUIModel
 import com.zc.bakamitai.feature.details.presentation.mapper.toDownloadsUIState
 import com.zc.bakamitai.feature.details.presentation.mapper.toHeaderUIModel
+import com.zc.bakamitai.feature.details.presentation.model.AniListUIState
 import com.zc.bakamitai.feature.details.presentation.model.DownloadSource
 import com.zc.bakamitai.feature.details.presentation.model.DownloadsUIState
 import kotlinx.coroutines.Job
@@ -33,7 +44,9 @@ import org.koin.core.annotation.KoinViewModel
 
 /**
  * One show: its page (header), then its downloads, both cache-backed; the bookmark follows the bookmarks store.
- * Reducer rules: docs/4-details.md §5.10.
+ * AniList's details follow their cache; once the page is loaded they are refreshed when the cache policy says so,
+ * in their own job, which pull-to-refresh starts without waiting for it. The title follows *English titles*.
+ * Reducer rules: docs/4-details.md §5.10 and docs/9-anilist.md §5.5.
  *
  * @param slug the show, from `DetailsNavKey`.
  */
@@ -45,14 +58,39 @@ class DetailsViewModel(
     observeIsBookmarked: ObserveIsBookmarkedUseCase,
     private val toggleBookmark: ToggleBookmarkUseCase,
     private val getAlertsStatus: GetReleaseAlertsStatusUseCase,
+    observeAniListEntry: ObserveAniListEntryUseCase,
+    private val refreshAniListMedia: RefreshAniListMediaUseCase,
+    observeTitleOverrides: ObserveTitleOverridesUseCase,
+    private val mediaInfoMapper: MediaInfoUIModelMapper,
 ) : ViewModel() {
 
     private val showSlug = ShowSlug(slug)
 
     private val _state = MutableStateFlow(DetailsState())
+
+    /** The AniList cache for this show. */
+    private val entry: StateFlow<AniListEntry> = observeAniListEntry(showSlug)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AniListEntry.Unknown)
+
+    private val titleOverrides: StateFlow<TitleOverrides> = observeTitleOverrides()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TitleOverrides())
+
+    /** The last AniList failure, shown only while nothing is cached. */
+    private val aniListError = MutableStateFlow<ErrorUIModel?>(null)
+
     val state: StateFlow<DetailsState> =
-        combine(_state, observeIsBookmarked(showSlug)) { state, isBookmarked ->
-            state.copy(isBookmarked = isBookmarked)
+        combine(_state, observeIsBookmarked(showSlug), entry, titleOverrides, aniListError) {
+                state,
+                isBookmarked,
+                entry,
+                overrides,
+                error,
+            ->
+            state.copy(
+                isBookmarked = isBookmarked,
+                header = state.header?.let { it.copy(title = it.title.overriddenFor(slug, overrides)) },
+                aniList = entry.toUIState(error),
+            )
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -63,6 +101,8 @@ class DetailsViewModel(
     val effect: Flow<DetailsEffect> = _effect.receiveAsFlow()
 
     private var loadJob: Job? = null
+
+    private var aniListJob: Job? = null
 
     /** The last loaded page, for sharing, opening in the browser and bookmarking. Never exposed. */
     private var overview: ShowOverview? = null
@@ -84,7 +124,7 @@ class DetailsViewModel(
             DetailsIntent.BackClicked -> sendEffect(DetailsEffect.NavigateBack)
 
             DetailsIntent.ShareClicked -> withOverview { loaded ->
-                val title = loaded.show.title
+                val title = titleOverrides.value.titleFor(showSlug, loaded.show.title)
                 DetailsEffect.Share(
                     title = UiText.StringValue(title),
                     text = UiText.StringResource(StringResource.details_share_text, listOf(title, loaded.webUrl)),
@@ -106,6 +146,17 @@ class DetailsViewModel(
                     DownloadSource.XDCC -> DetailsEffect.OpenWebLink(intent.url)
                 },
             )
+
+            is DetailsIntent.TabSelected -> _state.update { it.copy(selectedTab = intent.tab) }
+
+            DetailsIntent.RetryAniList -> refreshAniList(forceRefresh = false)
+
+            DetailsIntent.SeeAllCastClicked -> sendEffect(DetailsEffect.OpenCast(showSlug.value))
+
+            DetailsIntent.OpenAniListClicked -> {
+                val url = (entry.value as? AniListEntry.Matched)?.media?.siteUrl
+                if (url != null) sendEffect(DetailsEffect.OpenWebLink(url))
+            }
         }
     }
 
@@ -121,6 +172,7 @@ class DetailsViewModel(
                 .onSuccess { loaded ->
                     overview = loaded
                     _state.update { it.copy(header = loaded.toHeaderUIModel(), error = null) }
+                    refreshAniList(forceRefresh)
                     loadEpisodes(forceRefresh)
                 }
                 .onFailure { error ->
@@ -133,6 +185,44 @@ class DetailsViewModel(
                 }
             _state.update { it.copy(isRefreshing = false) }
         }
+    }
+
+    /**
+     * Refreshes AniList's details by SubsPlease's title when the cache policy says so (or [forceRefresh]: pull-to-
+     * refresh), in its own job: nothing waits for it. A failure over cached data is a snackbar; with nothing
+     * cached it is the tabs' error view.
+     */
+    private fun refreshAniList(forceRefresh: Boolean) {
+        val loaded = overview ?: return
+        if (aniListJob?.isActive == true) return
+        aniListError.value = null
+        aniListJob = viewModelScope.launch {
+            refreshAniListMedia(showSlug, loaded.show.title, forceRefresh).onFailure { error ->
+                val errorModel = error.toAniListErrorUIModel()
+                when (entry.value) {
+                    is AniListEntry.Matched, is AniListEntry.NoMatch -> _effect.send(
+                        DetailsEffect.ShowError(errorModel),
+                    )
+
+                    else -> aniListError.value = errorModel
+                }
+            }
+        }
+    }
+
+    private fun AniListEntry.toUIState(error: ErrorUIModel?): AniListUIState = when (this) {
+        is AniListEntry.Matched -> AniListUIState.Content(
+            info = mediaInfoMapper.map(media, fallbackSynopsis = overview?.synopsis),
+            cast = media.toCastPreviewUIModel(),
+        )
+
+        is AniListEntry.NoMatch -> AniListUIState.NoMatch
+
+        AniListEntry.Unknown, is AniListEntry.Pending -> error?.let {
+            AniListUIState.Error(
+                it,
+            )
+        } ?: AniListUIState.Loading
     }
 
     /** Only the episodes, once the header is shown; ignored while a load runs. */

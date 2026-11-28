@@ -15,9 +15,10 @@ fun Navigator.navigateToDetailsFromStart(slug: String) = navigateFromStart(Detai
  * Registers Details.
  *
  * @param onNavigateBack leaves Details: the back arrow.
+ * @param onOpenCast "See all" on the Cast & Staff tab: the Cast screen of a show slug.
  */
-fun EntryProviderScope<NavKey>.detailsEntry(onNavigateBack: () -> Unit) {
+fun EntryProviderScope<NavKey>.detailsEntry(onNavigateBack: () -> Unit, onOpenCast: (String) -> Unit) {
     entry<DetailsNavKey> { key ->
-        DetailsRoute(slug = key.slug, onNavigateBack = onNavigateBack)
+        DetailsRoute(slug = key.slug, onNavigateBack = onNavigateBack, onOpenCast = onOpenCast)
     }
 }

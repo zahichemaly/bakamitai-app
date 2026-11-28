@@ -6,6 +6,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import com.zc.bakamitai.common.ui.navigation.Navigator
 import com.zc.bakamitai.feature.bookmarks.presentation.navigation.bookmarksEntry
+import com.zc.bakamitai.feature.details.cast.presentation.navigation.castEntry
+import com.zc.bakamitai.feature.details.cast.presentation.navigation.navigateToCast
 import com.zc.bakamitai.feature.details.presentation.navigation.detailsEntry
 import com.zc.bakamitai.feature.details.presentation.navigation.navigateToDetails
 import com.zc.bakamitai.feature.home.presentation.navigation.homeEntry
@@ -29,7 +31,8 @@ import com.zc.bakamitai.feature.shows.presentation.navigation.allShowsEntry
 fun appEntryProvider(navigator: Navigator, mainContent: @Composable () -> Unit): (NavKey) -> NavEntry<NavKey> =
     entryProvider {
         entry<MainNavKey> { mainContent() }
-        detailsEntry(onNavigateBack = navigator::goBack)
+        detailsEntry(onNavigateBack = navigator::goBack, onOpenCast = navigator::navigateToCast)
+        castEntry(onNavigateBack = navigator::goBack)
         settingsEntry(onNavigateBack = navigator::goBack, onOpenBackup = navigator::navigateToBackup)
         backupEntry(onNavigateBack = navigator::goBack)
     }

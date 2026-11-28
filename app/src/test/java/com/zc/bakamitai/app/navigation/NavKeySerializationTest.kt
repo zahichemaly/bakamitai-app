@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.serialization.NavKeySerializer
 import com.zc.bakamitai.common.data.network.appJson
 import com.zc.bakamitai.feature.bookmarks.presentation.navigation.BookmarksNavKey
+import com.zc.bakamitai.feature.details.cast.presentation.navigation.CastNavKey
 import com.zc.bakamitai.feature.details.presentation.navigation.DetailsNavKey
 import com.zc.bakamitai.feature.home.presentation.navigation.HomeNavKey
 import com.zc.bakamitai.feature.schedule.presentation.navigation.ScheduleNavKey
@@ -25,6 +26,7 @@ class NavKeySerializationTest {
         AllShowsNavKey,
         BookmarksNavKey,
         DetailsNavKey("sora-wa-akai-kawa-no-hotori"),
+        CastNavKey("sousou-no-frieren"),
         SettingsNavKey,
         BackupNavKey,
     )

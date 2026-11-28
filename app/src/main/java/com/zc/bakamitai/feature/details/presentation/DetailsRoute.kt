@@ -38,6 +38,7 @@ import org.koin.core.parameter.parametersOf
 fun DetailsRoute(
     slug: String,
     onNavigateBack: () -> Unit,
+    onOpenCast: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = koinViewModel { parametersOf(slug) },
 ) {
@@ -59,6 +60,8 @@ fun DetailsRoute(
     ObserveAsEvents(viewModel.effect) { effect ->
         when (effect) {
             DetailsEffect.NavigateBack -> onNavigateBack()
+
+            is DetailsEffect.OpenCast -> onOpenCast(effect.slug)
 
             is DetailsEffect.OpenTorrentLink -> if (!context.openLink(effect.url)) {
                 scope.launch {
