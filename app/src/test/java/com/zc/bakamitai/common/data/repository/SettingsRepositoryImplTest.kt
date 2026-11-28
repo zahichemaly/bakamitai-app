@@ -36,7 +36,13 @@ class SettingsRepositoryImplTest {
         assertEquals(Result.success(Unit), repository.setNewEpisodeAlerts(false))
         assertEquals(Result.success(Unit), repository.setEnglishTitles(true))
         assertEquals(
-            AppSettings(WeekStart.SUNDAY, TimeFormat.TWENTY_FOUR_HOUR, ThemeMode.LIGHT, newEpisodeAlerts = false, englishTitles = true),
+            AppSettings(
+                WeekStart.SUNDAY,
+                TimeFormat.TWENTY_FOUR_HOUR,
+                ThemeMode.LIGHT,
+                newEpisodeAlerts = false,
+                englishTitles = true,
+            ),
             repository.observeSettings().first(),
         )
     }

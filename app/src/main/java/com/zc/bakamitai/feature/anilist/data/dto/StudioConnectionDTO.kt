@@ -4,6 +4,4 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class StudioConnectionDTO(
-    @SerialName("nodes") val nodes: List<StudioDTO>? = null,
-)
+data class StudioConnectionDTO(@SerialName("nodes") val nodes: List<StudioDTO>? = null)

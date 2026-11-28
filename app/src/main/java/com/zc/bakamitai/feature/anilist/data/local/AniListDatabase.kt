@@ -16,5 +16,7 @@ const val ANILIST_DATABASE_NAME = "anilist.db"
     exportSchema = true,
 )
 abstract class AniListDatabase : RoomDatabase() {
-    abstract fun aniListDao(): AniListDao
+    abstract fun matchDao(): AniListMatchDao
+
+    abstract fun mediaDao(): AniListMediaDao
 }

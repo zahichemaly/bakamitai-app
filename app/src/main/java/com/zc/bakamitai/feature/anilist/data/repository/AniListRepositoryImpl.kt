@@ -6,11 +6,11 @@ import com.zc.bakamitai.common.domain.model.DomainError
 import com.zc.bakamitai.common.domain.model.ShowSlug
 import com.zc.bakamitai.feature.anilist.data.dto.CharacterConnectionDTO
 import com.zc.bakamitai.feature.anilist.data.local.AniListCastPageEntity
-import com.zc.bakamitai.feature.anilist.data.local.AniListDao
-import com.zc.bakamitai.feature.anilist.data.local.AniListMatchEntity
-import com.zc.bakamitai.feature.anilist.data.local.AniListMediaEntity
+import com.zc.bakamitai.feature.anilist.data.local.AniListMatchDao
+import com.zc.bakamitai.feature.anilist.data.local.AniListMediaDao
 import com.zc.bakamitai.feature.anilist.data.mapper.toDomain
 import com.zc.bakamitai.feature.anilist.data.mapper.toEntity
+import com.zc.bakamitai.feature.anilist.data.mapper.toEntry
 import com.zc.bakamitai.feature.anilist.data.mapper.withTitles
 import com.zc.bakamitai.feature.anilist.data.remote.AniListService
 import com.zc.bakamitai.feature.anilist.domain.model.AniListCachePolicy
@@ -42,32 +42,33 @@ import kotlin.time.Instant
 @Single
 class AniListRepositoryImpl(
     private val service: AniListService,
-    private val dao: AniListDao,
+    private val matchDao: AniListMatchDao,
+    private val mediaDao: AniListMediaDao,
     private val json: Json,
     private val clock: Clock,
 ) : AniListRepository {
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeEntry(slug: ShowSlug): Flow<AniListEntry> = dao.observeMatch(slug.value)
+    override fun observeEntry(slug: ShowSlug): Flow<AniListEntry> = matchDao.observeMatch(slug.value)
         .flatMapLatest { match ->
             val id = match?.anilistId
-            if (match == null || id == null) {
-                flowOf(entryOf(match, null, null))
+            if (id == null) {
+                flowOf(match.toEntry(null, null, json))
             } else {
-                combine(dao.observeMedia(id), dao.observeCastPage(id, FIRST_PAGE)) { media, page ->
-                    entryOf(match, media, page)
+                combine(mediaDao.observeMedia(id), mediaDao.observeCastPage(id, FIRST_PAGE)) { media, page ->
+                    match.toEntry(media, page, json)
                 }
             }
         }
         .catch { e -> throw if (e is SQLiteException) DomainError.Unknown(e) else e }
 
     override suspend fun getEntry(slug: ShowSlug): Result<AniListEntry> = storageCall {
-        val match = dao.getMatch(slug.value)
+        val match = matchDao.getMatch(slug.value)
         val id = match?.anilistId
         if (id == null) {
-            entryOf(match, null, null)
+            match.toEntry(null, null, json)
         } else {
-            entryOf(match, dao.getMedia(id), dao.getCastPage(id, FIRST_PAGE))
+            match.toEntry(mediaDao.getMedia(id), mediaDao.getCastPage(id, FIRST_PAGE), json)
         }
     }
 
@@ -78,12 +79,12 @@ class AniListRepositoryImpl(
         safeApiCall { service.searchBatch(queries).map { page -> page.map { it.toDomain() } } }
 
     override suspend fun getMatches(slugs: List<ShowSlug>): Result<Map<ShowSlug, AniListMatch>> = storageCall {
-        dao.getMatches(slugs.map { it.value }).map { it.toDomain() }.associateBy { it.slug }
+        matchDao.getMatches(slugs.map { it.value }).map { it.toDomain() }.associateBy { it.slug }
     }
 
     override suspend fun saveMatches(results: List<MatchResult>): Result<Unit> = withContext(NonCancellable) {
         val now = clock.now()
-        storageCall { dao.upsertMatches(results.map { it.toEntity(now) }) }
+        storageCall { matchDao.upsertMatches(results.map { it.toEntity(now) }) }
     }
 
     override suspend fun refreshMedia(slug: ShowSlug, id: AniListId): Result<Unit> {
@@ -91,10 +92,10 @@ class AniListRepositoryImpl(
         return withContext(NonCancellable) {
             val now = clock.now()
             storageCall {
-                val existing = dao.getMatch(slug.value) ?: MatchResult(slug, null, null).toEntity(now)
+                val existing = matchDao.getMatch(slug.value) ?: MatchResult(slug, null, null).toEntity(now)
                 val match = existing.copy(anilistId = id.value, retryAfter = null).withTitles(dto.title.toDomain())
                 val characters = dto.characters ?: CharacterConnectionDTO()
-                dao.saveMedia(
+                mediaDao.saveMedia(
                     media = dto.toEntity(json, now),
                     match = match,
                     firstCastPage = characters.toEntity(json, id.value, FIRST_PAGE, now),
@@ -104,7 +105,7 @@ class AniListRepositoryImpl(
     }
 
     override suspend fun getCastPage(slug: ShowSlug, page: Int): Result<CastPage> =
-        storageCall { dao.getMatch(slug.value)?.anilistId }.fold(
+        storageCall { matchDao.getMatch(slug.value)?.anilistId }.fold(
             onSuccess = { mediaId ->
                 if (mediaId == null) Result.failure(DomainError.NotFound) else castPageOf(mediaId, page)
             },
@@ -114,44 +115,17 @@ class AniListRepositoryImpl(
     /** The cached page while it's fresh (page 1 never expires: it came with the details), else the network's. */
     private suspend fun castPageOf(mediaId: Int, page: Int): Result<CastPage> {
         val now = clock.now()
-        val cached = storageCall { dao.getCastPage(mediaId, page) }.getOrNull()
+        val cached = storageCall { mediaDao.getCastPage(mediaId, page) }.getOrNull()
             ?.takeIf { it.isFresh(now) }
             ?.toDomain(json)
-        return if (cached != null) Result.success(cached) else fetchCastPage(mediaId, page, now)
-    }
-
-    private suspend fun fetchCastPage(mediaId: Int, page: Int, now: Instant): Result<CastPage> =
-        safeApiCall { service.castPage(mediaId, page) }.map { dto ->
+        if (cached != null) return Result.success(cached)
+        return safeApiCall { service.castPage(mediaId, page) }.map { dto ->
             // A failed save doesn't lose the page the user is waiting for.
-            withContext(NonCancellable) { storageCall { dao.saveCastPage(dto.toEntity(json, mediaId, page, now)) } }
+            withContext(NonCancellable) {
+                storageCall { mediaDao.saveCastPage(dto.toEntity(json, mediaId, page, now)) }
+            }
             dto.toDomain(page)
         }
-
-    private fun AniListCastPageEntity.isFresh(now: Instant): Boolean =
-        page == FIRST_PAGE || now - Instant.fromEpochMilliseconds(fetchedAt) < AniListCachePolicy.DETAILS_TTL
-
-    private fun entryOf(
-        match: AniListMatchEntity?,
-        media: AniListMediaEntity?,
-        page: AniListCastPageEntity?,
-    ): AniListEntry {
-        val id = match?.anilistId
-        return when {
-            match == null -> AniListEntry.Unknown
-            id == null -> noMatchOf(match)
-            else -> {
-                val firstPage = page?.toDomain(json) ?: CastPage(emptyList(), FIRST_PAGE, hasNextPage = false)
-                val details = media?.toDomain(json, firstPage)
-                if (details != null) AniListEntry.Matched(details) else AniListEntry.Pending(AniListId(id))
-            }
-        }
-    }
-
-    private fun noMatchOf(match: AniListMatchEntity): AniListEntry.NoMatch {
-        val resolvedAt = Instant.fromEpochMilliseconds(match.resolvedAt)
-        val retryAfter = match.retryAfter?.let(Instant::fromEpochMilliseconds)
-            ?: (resolvedAt + AniListCachePolicy.NO_MATCH_TTL)
-        return AniListEntry.NoMatch(checkedAt = resolvedAt, retryAfter = retryAfter)
     }
 
     /** Runs a DAO call; `SQLiteException` becomes [DomainError.Unknown]. Cancellation isn't caught. */
@@ -165,3 +139,6 @@ class AniListRepositoryImpl(
         const val FIRST_PAGE = 1
     }
 }
+
+private fun AniListCastPageEntity.isFresh(now: Instant): Boolean =
+    page == 1 || now - Instant.fromEpochMilliseconds(fetchedAt) < AniListCachePolicy.DETAILS_TTL

@@ -5,6 +5,4 @@ import kotlinx.serialization.Serializable
 
 /** The `data` of a cast page query. */
 @Serializable
-data class CastDataDTO(
-    @SerialName("Media") val media: CastMediaDTO? = null,
-)
+data class CastDataDTO(@SerialName("Media") val media: CastMediaDTO? = null)

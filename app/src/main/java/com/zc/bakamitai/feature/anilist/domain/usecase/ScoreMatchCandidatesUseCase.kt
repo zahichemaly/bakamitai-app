@@ -114,28 +114,30 @@ private val WHITESPACE = Regex("\\s+")
 private const val APOSTROPHES = "'\u2019\u2018`\u00B4"
 
 /** Lowercase, no diacritics, no apostrophes, only letters and digits (CJK kept), single spaces. */
-internal fun normalize(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFKD)
-        .replace(COMBINING_MARKS, "")
-        .lowercase()
-        .filterNot { it in APOSTROPHES }
-        .map { if (it.isLetterOrDigit()) it else ' ' }
-        .joinToString("")
-        .trim()
-        .replace(WHITESPACE, " ")
+internal fun normalize(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKD)
+    .replace(COMBINING_MARKS, "")
+    .lowercase()
+    .filterNot { it in APOSTROPHES }
+    .map { if (it.isLetterOrDigit()) it else ' ' }
+    .joinToString("")
+    .trim()
+    .replace(WHITESPACE, " ")
 
 /** 1.0 for equal strings, else the Dice coefficient on character bigrams (0 when either is shorter than two). */
 internal fun dice(a: String, b: String): Double {
-    if (a == b) return if (a.isEmpty()) 0.0 else 1.0
     val left = a.bigrams()
     val right = b.bigrams()
-    if (left.isEmpty() || right.isEmpty()) return 0.0
-    val remaining = right.toMutableList()
-    var shared = 0
-    for (pair in left) {
-        if (remaining.remove(pair)) shared++
+    return when {
+        a == b -> if (a.isEmpty()) 0.0 else 1.0
+        left.isEmpty() || right.isEmpty() -> 0.0
+        else -> 2.0 * sharedCount(left, right) / (left.size + right.size)
     }
-    return 2.0 * shared / (left.size + right.size)
+}
+
+/** How many bigrams the two lists share, each one counted once per occurrence. */
+private fun sharedCount(left: List<String>, right: List<String>): Int {
+    val remaining = right.toMutableList()
+    return left.count { remaining.remove(it) }
 }
 
 private fun String.bigrams(): List<String> = windowed(size = 2)

@@ -9,6 +9,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -43,16 +44,42 @@ class AniListRateLimiterTest {
         client: HttpClient,
         priority: AniListPriority,
         path: String = "/x",
-    ): HttpResponse = run(priority) { client.get("https://anilist.test$path") }
+        cost: Int = 1,
+    ): HttpResponse = run(priority, cost) { client.get("https://anilist.test$path") }
 
     @Test
-    fun `a burst of two goes at once, then one request every two seconds`() = runTest {
+    fun `a list batch spends one point per title and waits for the window once the budget is used`() = runTest {
         val limiter = AniListRateLimiter(testScheduler.timeSource)
         val client = client()
 
-        repeat(4) { limiter.call(client, HIGH, "/r$it") }
+        // 30 points a minute; a LOW batch of 10 needs 10 plus the 4 kept for Details.
+        repeat(3) { limiter.call(client, LOW, "/b$it", cost = 10) }
 
-        assertEquals(listOf(0L, 0L, 2_000L, 4_000L), seen.map { it.second })
+        assertEquals(listOf(0L, 0L, 60_000L), seen.map { it.second })
+    }
+
+    @Test
+    fun `a high priority call spends the points a list pass leaves`() = runTest {
+        val limiter = AniListRateLimiter(testScheduler.timeSource)
+        val client = client()
+        repeat(2) { limiter.call(client, LOW, "/b$it", cost = 10) }
+
+        repeat(4) { limiter.call(client, HIGH, "/h$it") }
+
+        assertEquals(List(6) { 0L }, seen.map { it.second })
+    }
+
+    @Test
+    fun `a high priority call that would wait more than five seconds for points fails at once`() = runTest {
+        val limiter = AniListRateLimiter(testScheduler.timeSource)
+        val client = client()
+        repeat(30) { limiter.call(client, HIGH, "/h$it") }
+
+        assertEquals(DomainError.RateLimited, assertFailsWith<DomainError> { limiter.call(client, HIGH) })
+        assertEquals(30, seen.size)
+
+        advanceTimeBy(60_001)
+        assertEquals(HttpStatusCode.OK, limiter.call(client, HIGH).status)
     }
 
     @Test
@@ -69,6 +96,8 @@ class AniListRateLimiterTest {
 
         gate?.complete(Unit)
         advanceUntilIdle()
+        // The mock engine answers on its own thread: wait for the calls themselves, not only for virtual time.
+        joinAll(first, low, high)
 
         assertEquals(listOf("/first", "/high", "/low"), seen.map { it.first })
         assertTrue(first.isCompleted && low.isCompleted && high.isCompleted)
@@ -135,7 +164,7 @@ class AniListRateLimiterTest {
     }
 
     @Test
-    fun `no requests left makes the next call fail fast for a few seconds`() = runTest {
+    fun `the server's remaining count wins over the local one`() = runTest {
         val limiter = AniListRateLimiter(testScheduler.timeSource)
         val client = client()
         replies += Reply(HttpStatusCode.OK, listOf("X-RateLimit-Remaining" to "0"))
@@ -144,7 +173,7 @@ class AniListRateLimiterTest {
         assertFailsWith<DomainError> { limiter.call(client, HIGH) }
         assertEquals(1, seen.size)
 
-        advanceTimeBy(5_001)
+        advanceTimeBy(60_001)
         limiter.call(client, HIGH)
         assertEquals(2, seen.size)
     }

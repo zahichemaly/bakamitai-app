@@ -19,7 +19,9 @@ object AniListCachePolicy {
      */
     fun needsRefresh(entry: AniListEntry, now: Instant, force: Boolean): Boolean = when (entry) {
         AniListEntry.Unknown, is AniListEntry.Pending -> true
+
         is AniListEntry.NoMatch -> force || now >= entry.retryAfter
+
         is AniListEntry.Matched -> {
             val age = now - entry.media.fetchedAt
             if (force) age >= FORCE_REFRESH_COOLDOWN else age >= entry.media.status.ttl()

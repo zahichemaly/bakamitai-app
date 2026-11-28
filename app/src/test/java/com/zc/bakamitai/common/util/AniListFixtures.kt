@@ -1,8 +1,9 @@
 package com.zc.bakamitai.common.util
 
 /**
- * Hand-written AniList responses in `src/test/resources/anilist/`. **Not captured from the live API** (the sandbox
- * that wrote them could not reach anilist.co); replace them with trimmed real responses (docs/anilist-api.md).
+ * AniList responses in `src/test/resources/anilist/`. The `*_LIVE` ones and the three error bodies were captured
+ * from `graphql.anilist.co` on 2026-11-28 and trimmed (fewer synonyms, staff and characters); the others are
+ * hand-written edge cases in the same shape (nulls, unknown enums, duplicates) that a live call rarely shows.
  */
 object AniListFixtures {
 
@@ -26,6 +27,24 @@ object AniListFixtures {
     const val ERROR_NOT_FOUND_404 = "error_not_found_404.json"
     const val ERROR_VALIDATION_400 = "error_validation_400.json"
     const val ERRORS_WITH_200 = "errors_with_200.json"
+
+    /** Live: the Re:Zero franchise for "Re:Zero kara Hajimeru Isekai Seikatsu" (7 entries, seasons 1 to 5). */
+    const val SEARCH_RE_ZERO_LIVE = "search_re_zero_live.json"
+
+    /** Live: `r0` Frieren (2 candidates); `r1` and `r2` have none (an empty list: AniList never sent `null`). */
+    const val SEARCH_BATCH_LIVE = "search_batch_live.json"
+
+    /** Live: Re:Zero season 3, finished; `<br>` and `<i>` in the description. */
+    const val MEDIA_LIVE_FINISHED = "media_live_finished.json"
+
+    /** Live: One Piece, releasing, `episodes` null, `nextAiringEpisode` set, several actors per language. */
+    const val MEDIA_LIVE_AIRING = "media_live_airing.json"
+
+    /** Live: page 2 of One Piece's characters, `hasNextPage: true`. */
+    const val CAST_PAGE_LIVE = "cast_page_live.json"
+
+    /** Live: the body of a `429` (sent with `Retry-After: 59` and `X-RateLimit-Remaining: 0`). */
+    const val ERROR_RATE_LIMITED_429 = "error_rate_limited_429.json"
 
     fun read(name: String): String {
         val url = requireNotNull(javaClass.classLoader?.getResource("anilist/$name")) {

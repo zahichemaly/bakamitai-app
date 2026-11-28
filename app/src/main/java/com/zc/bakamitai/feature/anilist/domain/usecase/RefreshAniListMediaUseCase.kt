@@ -20,12 +20,24 @@ class RefreshAniListMediaUseCase(
     private val clock: Clock,
 ) {
 
-    suspend operator fun invoke(slug: ShowSlug, title: String, forceRefresh: Boolean = false): Result<Unit> {
-        val entry = repository.getEntry(slug).getOrElse { return Result.failure(it) }
-        if (!AniListCachePolicy.needsRefresh(entry, clock.now(), forceRefresh)) return Result.success(Unit)
-        val id = idOf(entry, slug, title).getOrElse { return Result.failure(it) } ?: return Result.success(Unit)
-        return repository.refreshMedia(slug, id)
-    }
+    suspend operator fun invoke(slug: ShowSlug, title: String, forceRefresh: Boolean = false): Result<Unit> =
+        repository.getEntry(slug).fold(
+            onSuccess = { entry ->
+                if (AniListCachePolicy.needsRefresh(entry, clock.now(), forceRefresh)) {
+                    refresh(entry, slug, title)
+                } else {
+                    Result.success(Unit)
+                }
+            },
+            onFailure = { Result.failure(it) },
+        )
+
+    /** Fetches the details by the stored id, or by the id a search finds; a "no match" fetches nothing. */
+    private suspend fun refresh(entry: AniListEntry, slug: ShowSlug, title: String): Result<Unit> =
+        idOf(entry, slug, title).fold(
+            onSuccess = { id -> if (id != null) repository.refreshMedia(slug, id) else Result.success(Unit) },
+            onFailure = { Result.failure(it) },
+        )
 
     private suspend fun idOf(entry: AniListEntry, slug: ShowSlug, title: String): Result<AniListId?> = when (entry) {
         is AniListEntry.Matched -> Result.success(entry.media.id)

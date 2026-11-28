@@ -2,7 +2,7 @@
 
 BakaMitai enriches SubsPlease shows with data from AniList (`https://graphql.anilist.co`): titles, synopsis, score, genres, studios, airing, staff and cast. This file is the AniList counterpart of [api.md](api.md). What the app does with it is in [9-anilist.md](9-anilist.md).
 
-> **Nothing in this file has been verified live.** It was written on 2026-11-28 from AniList's public documentation as known to the author, in a sandbox that cannot reach `anilist.co`. Every claim is marked **(unverified)** where a wrong guess would change the code. **First implementation step: run the three queries below against the real API, replace the hand-written fixtures with real captures, and fix this file** ([9-anilist.md §8](9-anilist.md#8-implementation-steps), step 1).
+> **Verified live on 2026-11-28** (from a home connection, POSTing the exact query texts of `AniListQueries.kt` with Node's `fetch`): the search, the 10-alias batched search, the details query with 25 characters and both voice-actor lists, a cast page, and the 400, 404 and 429 errors. Trimmed captures are the `*_live.json` fixtures and the three `error_*.json` bodies in `app/src/test/resources/anilist/`. What is still not verified is marked **(unverified)**.
 
 ---
 
@@ -11,20 +11,21 @@ BakaMitai enriches SubsPlease shows with data from AniList (`https://graphql.ani
 - **Endpoint:** `POST https://graphql.anilist.co`, one URL for every query. **Read only, no auth**: the app never signs in, never sends a token, and never uses mutations (no list sync).
 - **Request:** `Content-Type: application/json`, body `{"query": "<GraphQL text>", "variables": { … }}`. Send `Accept: application/json`. The shared app `HttpClient` (User-Agent `BakaMitai/<version> (Android)`) is reused with the absolute URL.
 - **Response:** `application/json` (unlike SubsPlease, the content type is right), `{"data": { … }}`. Root keys are PascalCase (`Page`, `Media`), fields camelCase.
-- **Errors (unverified):** a failed query returns a non-2xx status and `{"errors":[{"message":"Not Found.","status":404,"locations":[…]}],"data":{"Media":null}}`. Validation errors are `400`. Because the shared client has `expectSuccess = true`, `404` becomes `DomainError.NotFound` and `429` `DomainError.RateLimited` through `safeApiCall`. A `200` with a non-empty `errors` array and `data: null` is possible too: treat it as `DomainError.InvalidData`.
-- **Terms of use (unverified):** AniList asks API users to credit it and not to hammer the service. The app shows "Data from AniList" with a link on the Info tab and sends no request until a show's Details is opened.
+- **Errors (verified):** an unknown id is HTTP `404` with `{"errors":[{"message":"Not Found.","status":404,"locations":[{"line":1,"column":89}]}],"data":{"Media":null}}`; a missing variable is `400` with `{"errors":[{"message":"Variable \"$search\" of required type \"String!\" was not provided.","status":400}],"data":null}`; the rate limit is `429` with `{"data":null,"errors":[{"message":"Too Many Requests.","status":429}]}`. Because the shared client has `expectSuccess = true`, `404` becomes `DomainError.NotFound` and `429` `DomainError.RateLimited` through `safeApiCall`. A `200` with a non-empty `errors` array is still handled as `DomainError.InvalidData` (not seen live).
+- **Terms of use (unverified):** AniList asks API users to credit it and not to hammer the service. The app shows "Data from AniList" with a link on the Info tab, and fetches only on Details, the Cast screen and (with *English titles* on) the visible window of a list.
 
-## 2. Rate limits (unverified)
+## 2. Rate limits (verified)
 
-| Item | Value | How the app uses it |
+| Item | Value (measured 2026-11-28) | How the app uses it |
 |---|---|---|
-| Nominal limit | 90 requests per minute per IP | not relied on |
-| Degraded limit | 30 requests per minute per IP, the value the docs have stated since 2020 | the design target: one request per 2 s, burst of 2 |
-| Burst limiter | exists besides the per-minute limit; size not documented | a burst of at most 2 |
-| Headers | `X-RateLimit-Limit`, `X-RateLimit-Remaining` on every response | `Remaining` of 0 is treated like a 429 |
-| 429 | `Retry-After: <seconds>` and `X-RateLimit-Reset: <unix seconds>`; the IP is blocked for about a minute | the limiter's back-off ([9-anilist.md §4.4](9-anilist.md#44-rate-limiter)) |
+| Limit | `X-RateLimit-Limit: 30` per minute per IP (the degraded limit; the nominal 90 was not in force) | the limiter's budget: 30 points in any 60 s |
+| **Cost** | **one point per top-level field, not per HTTP request**: a single search costs 1, the batched search costs **1 per alias** (3 aliases took `Remaining` from 28 to 25, 10 aliases from 28 to 18), the details and cast queries cost 1 | the limiter charges a batch its alias count |
+| Window | about 60 s: after 60 s idle, `Remaining` was back to 29 or 30 | the limiter's sliding 60 s window |
+| Burst | 30 points spent within one second (three 10-alias batches) were all accepted | no extra burst rule |
+| Headers | `X-RateLimit-Limit` and `X-RateLimit-Remaining` on every response | the limiter never assumes more points than `Remaining` says |
+| 429 | sent on the request after `Remaining` hit 0, with `Retry-After: 59` and `X-RateLimit-Reset: <unix seconds>` | the limiter's back-off ([9-anilist.md §4.4](9-anilist.md#44-rate-limiter)) |
 
-The limit is per IP: users behind a shared network (CGNAT, campus) can be limited by others. So a `429` is a normal state, not a bug: Details shows its error view with Retry, or the cached data.
+The limit is per IP: users behind a shared network (CGNAT, campus) can be limited by others. So a `429` is a normal state, not a bug: Details shows its error view with Retry, or the cached data. One response once reported `Remaining: 29` between two calls that reported 18 and 16, which looks like more than one counter behind the load balancer; the limiter only ever lowers its own count from the header, so that's harmless.
 
 ## 3. Queries
 
@@ -51,7 +52,7 @@ query ($search: String!, $perPage: Int!) {
 }
 ```
 
-`perPage` = 10. Light on purpose: the fields are only what the scorer needs ([9-anilist.md §4.2](9-anilist.md#42-matching-a-show-to-anilist)). `sort: [SEARCH_MATCH]` is the relevance order (unverified; `search` alone sorts by relevance too).
+`perPage` = 10 (`AniListQueries.SEARCH` leaves out `episodes`, which the scorer doesn't use). Light on purpose: the fields are only what the scorer needs ([9-anilist.md §4.2](9-anilist.md#42-matching-a-show-to-anilist)). `sort: [SEARCH_MATCH]` is accepted and returns the franchise in relevance order: "Re:Zero kara Hajimeru Isekai Seikatsu" gave season 1, the OVAs, season 2 part 2, season 2, season 3, season 4 and the unreleased season 5 (verified).
 
 ### 3.2 Show details (one request, "everything")
 
@@ -89,7 +90,7 @@ query ($id: Int!, $characterPage: Int!, $characterPerPage: Int!, $staffPerPage: 
 }
 ```
 
-Variables: `characterPage` 1, `characterPerPage` 25 (the connection's page size cap, unverified), `staffPerPage` 10. **Complexity risk (unverified):** AniList rejects queries over a complexity limit (500 is the figure the author remembers). 25 characters × 2 voice-actor lists may exceed it. If the live call is refused, lower `characterPerPage` (the cast screen's page size follows the same constant) before touching the design.
+Variables: `characterPage` 1, `characterPerPage` 25, `staffPerPage` 10. **Verified:** the query is accepted with 25 characters and both voice-actor lists (no complexity error) and returns 25 edges with `hasNextPage: true` for Re:Zero season 3 and One Piece; the response is about 19 to 28 KB.
 
 ### 3.3 One page of characters (cast screen, pages 2 and later)
 
@@ -119,9 +120,9 @@ query ($s0: String!, $s1: String!, … $s9: String!) {
 fragment Light on Media { id idMal title { romaji english native } synonyms format status season seasonYear startDate { year } }
 ```
 
-The response is `{"data": {"r0": {"media": [...]}, "r1": {"media": [...]}, …}}`; decode by alias key, and a missing or `null` alias means no candidates for that title. No description, score, staff, characters or cover is requested. **Unverified:** that AniList accepts this many aliases within its complexity limit, and that one failing alias does not fail the whole request. Lower `BATCH_SIZE` (or `perPage`) if the live call is refused.
+The response is `{"data": {"r0": {"media": [...]}, "r1": {"media": [...]}, …}}`; decode by alias key. **Verified** with 10 aliases (`perPage: 5`): accepted, about 27 KB, and a title with no match is an empty `media` list (never `null`; the code still treats a missing or `null` alias as no candidates). No description, score, staff, characters or cover is requested. **Cost:** 10 rate-limit points, one per alias (§2), so a batch saves round trips, not budget.
 
-## 4. Response shapes and quirks (unverified)
+## 4. Response shapes and quirks (verified)
 
 ```json
 {
@@ -143,16 +144,18 @@ The response is `{"data": {"r0": {"media": [...]}, "r1": {"media": [...]}, …}}
 }
 ```
 
-(The ids and values above are illustrative, not captured.)
+(Shortened; the real captures are the `*_live.json` fixtures. Re:Zero season 3 is id 163134, finished, 16 episodes, studio "WHITE FOX".)
 
 - **Everything but `id` can be `null`:** English title (many shows have none), synopsis, score, episodes (airing shows), season, dates, `nextAiringEpisode`. Decode every field as nullable.
 - **`FuzzyDate`:** `year`, `month`, `day` are each nullable (`{ "year": 2026, "month": null, "day": null }` is valid). Never convert it to a `LocalDate` directly.
-- **`description`:** a string with HTML-like markup: `<br>`, `<i>`, `<b>`, and often a trailing "(Source: …)" line. Converted to plain text in the presentation mapper.
+- **`description`:** a string with HTML-like markup: `<br>` (followed by a real `\n`, as in `"…<br><br>\n(Source: Crunchyroll) <br><br>\n\n<i>Note: …</i>"`), `<i>`, `<b>`, and often a "(Source: …)" line that need not be last. Converted to plain text in the presentation mapper.
 - **`averageScore`:** integer 0-100.
 - **`nextAiringEpisode`:** `null` for finished shows and shows with no announced schedule. `airingAt` is **unix seconds**. A cached value in the past is stale: hide it.
 - **Enums (strings):** `format` TV, TV_SHORT, MOVIE, SPECIAL, OVA, ONA, MUSIC; `status` FINISHED, RELEASING, NOT_YET_RELEASED, CANCELLED, HIATUS; `season` WINTER, SPRING, SUMMER, FALL; character `role` MAIN, SUPPORTING, BACKGROUND. Map unknown values to `null`, never crash.
 - **Voice actors:** `voiceActors(language: …)` is a list per edge, and a character can have none, or several, per language. The aliases `japanese` / `english` fetch both in one request. Show the first of each.
-- **Images:** `image.large` is on `s4.anilist.co`; Coil loads it with the shared Ktor engine. A missing image is `null` (or a "no image" default URL, unverified): show the person placeholder either way.
-- **Staff `role`** is free text ("Director", "Series Composition", "Character Design (Eps 1-12)"). Show it as-is.
+- **Images:** `image.large` is on `s4.anilist.co` (`…/anilistcdn/character/large/…`, `…/staff/large/…`); every character and actor of the captures had one. A missing image is `null` (or a "no image" default URL, unverified): show the person placeholder either way.
+- **Staff `role`** is free text ("Original Story", "Director (eps 1-278)", "Character Design (eps 385-891)"). Show it as-is.
+- **English voice actors** have `name.native: null`; a character can have none (2 of Re:Zero season 3's first 25) or up to 6 (One Piece). Japanese ones usually have one, sometimes 2 or 3.
+- **An unreleased entry** has `season`, `seasonYear` and every `startDate` field `null`, and often no English title.
 - **Characters can repeat** across edges (one edge per role/media entry): de-duplicate by `node.id`, keeping the first.
 - **A search for a franchise returns every entry** (seasons, movies, specials, OVAs). Telling them apart is the matcher's job.

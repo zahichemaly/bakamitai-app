@@ -4,7 +4,4 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class StaffEdgeDTO(
-    @SerialName("role") val role: String? = null,
-    @SerialName("node") val node: PersonDTO? = null,
-)
+data class StaffEdgeDTO(@SerialName("role") val role: String? = null, @SerialName("node") val node: PersonDTO? = null)

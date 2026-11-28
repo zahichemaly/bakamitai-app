@@ -14,8 +14,7 @@ class ScoreMatchCandidatesUseCaseTest {
     private val parse = ParseTitleHintsUseCase()
     private val score = ScoreMatchCandidatesUseCase(parse)
 
-    private fun pick(title: String, candidates: List<MatchCandidate>) =
-        score(parse(title), candidates)?.candidate?.id
+    private fun pick(title: String, candidates: List<MatchCandidate>) = score(parse(title), candidates)?.candidate?.id
 
     @Test
     fun `Re Zero S3 picks season 3, not season 2`() {

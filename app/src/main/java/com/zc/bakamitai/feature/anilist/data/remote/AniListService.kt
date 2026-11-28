@@ -31,10 +31,7 @@ const val ANILIST_URL = "https://graphql.anilist.co"
  * statuses (`404`, `429`) are mapped by the repository's `safeApiCall`.
  */
 @Single
-class AniListService(
-    private val client: HttpClient,
-    private val rateLimiter: AniListRateLimiter,
-) {
+class AniListService(private val client: HttpClient, private val rateLimiter: AniListRateLimiter) {
 
     /** Candidates for [title], best first (high priority: a user waits on Details). */
     suspend fun search(title: String): List<SearchMediaDTO> {
@@ -55,6 +52,7 @@ class AniListService(
             query = AniListQueries.batchSearch(titles.size),
             variables = variables,
             priority = AniListPriority.LOW,
+            cost = titles.size,
         )
         return titles.indices.map { index -> data[AniListQueries.batchAlias(index)]?.media.orEmpty() }
     }
@@ -86,8 +84,9 @@ class AniListService(
         query: String,
         variables: JsonObject,
         priority: AniListPriority,
+        cost: Int = 1,
     ): T {
-        val response = rateLimiter.run(priority) {
+        val response = rateLimiter.run(priority, cost) {
             client.post(ANILIST_URL) {
                 contentType(ContentType.Application.Json)
                 accept(ContentType.Application.Json)

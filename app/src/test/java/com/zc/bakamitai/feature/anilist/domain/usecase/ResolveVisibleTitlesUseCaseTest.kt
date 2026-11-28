@@ -162,7 +162,12 @@ class ResolveVisibleTitlesUseCaseTest {
     @Test
     fun `a second collector finds the shows the first one saved`() = runTest {
         val other = ResolveVisibleTitlesUseCase(
-            repository, ObserveSettingsUseCase(settings), tracker, parse, ScoreMatchCandidatesUseCase(parse), clock,
+            repository,
+            ObserveSettingsUseCase(settings),
+            tracker,
+            parse,
+            ScoreMatchCandidatesUseCase(parse),
+            clock,
         )
         start()
         start(other)

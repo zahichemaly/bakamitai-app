@@ -4,6 +4,4 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class CastMediaDTO(
-    @SerialName("characters") val characters: CharacterConnectionDTO? = null,
-)
+data class CastMediaDTO(@SerialName("characters") val characters: CharacterConnectionDTO? = null)

@@ -6,7 +6,8 @@ import com.zc.bakamitai.common.domain.model.DomainError
 import com.zc.bakamitai.common.domain.model.ShowSlug
 import com.zc.bakamitai.common.util.AniListFixtures
 import com.zc.bakamitai.common.util.FixedClock
-import com.zc.bakamitai.feature.anilist.data.local.FakeAniListDao
+import com.zc.bakamitai.feature.anilist.data.local.FakeAniListMatchDao
+import com.zc.bakamitai.feature.anilist.data.local.FakeAniListMediaDao
 import com.zc.bakamitai.feature.anilist.data.remote.AniListRateLimiter
 import com.zc.bakamitai.feature.anilist.data.remote.AniListService
 import com.zc.bakamitai.feature.anilist.data.remote.aniListResponse
@@ -29,7 +30,8 @@ import kotlin.time.Duration.Companion.days
 class AniListRepositoryImplTest {
 
     private val slug = ShowSlug("sousou-no-frieren")
-    private val dao = FakeAniListDao()
+    private val matchDao = FakeAniListMatchDao()
+    private val dao = FakeAniListMediaDao(matchDao)
     private val clock = FixedClock(NOW)
     private val requests = mutableListOf<HttpRequestData>()
     private var body = "{}"
@@ -40,7 +42,8 @@ class AniListRepositoryImplTest {
             client = mockAniListClient(requests) { aniListResponse(body, status) },
             rateLimiter = AniListRateLimiter(testScheduler.timeSource),
         ),
-        dao = dao,
+        matchDao = matchDao,
+        mediaDao = dao,
         json = appJson,
         clock = clock,
     )
@@ -85,7 +88,7 @@ class AniListRepositoryImplTest {
         assertEquals(NOW, entry.media.fetchedAt)
         assertEquals(listOf(88747, 118735), entry.media.firstCastPage.characters.map { it.id })
         assertEquals(true, entry.media.firstCastPage.hasNextPage)
-        val row = dao.matches.value.getValue(slug.value)
+        val row = matchDao.matches.value.getValue(slug.value)
         assertEquals("Re:ゼロから始める異世界生活 第3期", row.titleNative)
         assertEquals(0.9, row.score)
         assertEquals(null, row.retryAfter)

@@ -34,7 +34,7 @@ fun MockRequestHandleScope.aniListResponse(
 /** A client over a [MockEngine] that records its requests in [requests] and answers with [answer]. */
 fun mockAniListClient(
     requests: MutableList<HttpRequestData> = mutableListOf(),
-    answer: MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
+    answer: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
 ): HttpClient = createHttpClient(
     json = appJson,
     userAgent = "test",
@@ -45,8 +45,7 @@ fun mockAniListClient(
 )
 
 /** The JSON body a recorded request carried. */
-fun HttpRequestData.jsonBody(): JsonObject =
-    Json.parseToJsonElement((body as TextContent).text).jsonObject
+fun HttpRequestData.jsonBody(): JsonObject = Json.parseToJsonElement((body as TextContent).text).jsonObject
 
 /** The GraphQL variable [name] of a recorded request, as text. */
 fun HttpRequestData.variable(name: String): String =

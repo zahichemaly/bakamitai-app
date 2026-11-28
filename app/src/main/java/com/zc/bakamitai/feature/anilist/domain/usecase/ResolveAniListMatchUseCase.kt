@@ -23,14 +23,21 @@ class ResolveAniListMatchUseCase(
 
     suspend operator fun invoke(slug: ShowSlug, title: String): Result<AniListId?> {
         val hints = parseHints(title)
-        val first = search(hints.searchTitle, hints).getOrElse { return Result.failure(it) }
-        val accepted = first ?: searchFallback(hints).getOrElse { return Result.failure(it) }
-        return repository.saveMatches(listOf(MatchResult(slug, accepted?.candidate, accepted?.score)))
-            .map { accepted?.candidate?.id }
+        val accepted = search(hints.searchTitle, hints).fold(
+            onSuccess = { first -> if (first != null) Result.success(first) else searchFallback(hints) },
+            onFailure = { Result.failure(it) },
+        )
+        return accepted.fold(
+            onSuccess = { match ->
+                repository.saveMatches(listOf(MatchResult(slug, match?.candidate, match?.score)))
+                    .map { match?.candidate?.id }
+            },
+            onFailure = { Result.failure(it) },
+        )
     }
 
     private suspend fun searchFallback(hints: TitleHints): Result<ScoredCandidate?> =
-        hints.fallbackTitle?.let { search(it, hints) } ?: Result.success(null)
+        hints.fallbackTitle?.let { search(it, hints.copy(searchTitle = it)) } ?: Result.success(null)
 
     private suspend fun search(query: String, hints: TitleHints): Result<ScoredCandidate?> =
         repository.searchCandidates(query).map { candidates -> scoreCandidates(hints, candidates) }

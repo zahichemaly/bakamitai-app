@@ -56,10 +56,13 @@ private fun FuzzyDateDTO?.toDomain(): PartialDate? =
     this?.takeIf { year != null || month != null || day != null }?.let { PartialDate(it.year, it.month, it.day) }
 
 private fun NextAiringEpisodeDTO?.toDomain(): NextAiringEpisode? {
-    val source = this ?: return null
-    val episode = source.episode ?: return null
-    val airingAt = source.airingAt ?: return null
-    return NextAiringEpisode(episode, Instant.fromEpochSeconds(airingAt))
+    val episode = this?.episode
+    val airingAt = this?.airingAt
+    return if (episode != null && airingAt != null) {
+        NextAiringEpisode(episode, Instant.fromEpochSeconds(airingAt))
+    } else {
+        null
+    }
 }
 
 private fun StaffEdgeDTO.toDomain(): StaffMember? {

@@ -8,10 +8,7 @@ import org.koin.core.annotation.Factory
 
 /** The [TitleOverrides] right now, for one-shot readers such as a notification (docs/9-anilist.md §4.7). */
 @Factory
-class GetTitleOverridesUseCase(
-    private val settings: SettingsRepository,
-    private val titles: ShowTitleRepository,
-) {
+class GetTitleOverridesUseCase(private val settings: SettingsRepository, private val titles: ShowTitleRepository) {
     suspend operator fun invoke(): TitleOverrides {
         val isEnabled = settings.observeSettings().first().englishTitles
         return TitleOverrides(isEnabled = isEnabled, titles = if (isEnabled) titles.getEnglishTitles() else emptyMap())

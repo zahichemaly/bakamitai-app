@@ -14,10 +14,7 @@ import org.koin.core.annotation.Factory
  * cached English titles. A change that leaves the result equal doesn't re-emit, so lists don't re-render for it.
  */
 @Factory
-class ObserveTitleOverridesUseCase(
-    private val settings: SettingsRepository,
-    private val titles: ShowTitleRepository,
-) {
+class ObserveTitleOverridesUseCase(private val settings: SettingsRepository, private val titles: ShowTitleRepository) {
     operator fun invoke(): Flow<TitleOverrides> {
         val enabled = settings.observeSettings().map { it.englishTitles }.distinctUntilChanged()
         return combine(enabled, titles.observeEnglishTitles()) { isEnabled, english ->

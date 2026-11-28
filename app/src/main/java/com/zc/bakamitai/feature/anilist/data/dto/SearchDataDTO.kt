@@ -5,6 +5,4 @@ import kotlinx.serialization.Serializable
 
 /** The `data` of a candidate search. */
 @Serializable
-data class SearchDataDTO(
-    @SerialName("Page") val page: SearchPageDTO? = null,
-)
+data class SearchDataDTO(@SerialName("Page") val page: SearchPageDTO? = null)

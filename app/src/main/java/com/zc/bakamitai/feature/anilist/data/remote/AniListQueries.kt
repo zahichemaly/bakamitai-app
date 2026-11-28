@@ -1,9 +1,9 @@
 package com.zc.bakamitai.feature.anilist.data.remote
 
 /**
- * The GraphQL texts (docs/anilist-api.md §3). **Unverified against the live API**: the sandbox that wrote them
- * could not reach anilist.co. If a query is refused for its complexity, lower [CHARACTER_PAGE_SIZE] or
- * [BATCH_SIZE] before touching the design.
+ * The GraphQL texts (docs/anilist-api.md §3), each verified against the live API on 2026-11-28: the details query
+ * with 25 characters and both voice-actor lists, and the batched search with 10 aliases, are accepted. A batch costs
+ * one rate-limit point per alias, which [AniListRateLimiter] charges.
  */
 object AniListQueries {
 
