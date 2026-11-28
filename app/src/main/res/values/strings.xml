@@ -197,6 +197,8 @@
     <string name="settings_time_format_title">Time format</string>
     <string name="settings_time_format_12h">12-hour (AM/PM)</string>
     <string name="settings_time_format_24h">24-hour</string>
+    <string name="settings_english_titles_title">English titles</string>
+    <string name="settings_english_titles_description">Show English titles where AniList has them. Other shows keep their SubsPlease title.</string>
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_system">System default</string>
     <string name="settings_theme_system_description">Follows your device\'s dark &amp; light mode</string>

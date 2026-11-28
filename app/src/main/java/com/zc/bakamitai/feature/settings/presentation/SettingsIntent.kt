@@ -27,6 +27,9 @@ sealed interface SettingsIntent {
 
     data class AlertsToggled(val enabled: Boolean) : SettingsIntent
 
+    /** The *English titles* switch: saves it. */
+    data class EnglishTitlesToggled(val enabled: Boolean) : SettingsIntent
+
     /** The blocked alerts row's "Allow notifications". */
     data object AllowNotificationsClicked : SettingsIntent
 

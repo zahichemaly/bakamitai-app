@@ -10,11 +10,13 @@ import com.zc.bakamitai.common.ui.component.error.mapper.toErrorUIModel
 import com.zc.bakamitai.feature.bookmarks.domain.model.ReleaseAlertsStatus
 import com.zc.bakamitai.feature.bookmarks.domain.usecase.GetReleaseAlertsStatusUseCase
 import com.zc.bakamitai.feature.settings.domain.usecase.GetAppInfoUseCase
+import com.zc.bakamitai.feature.settings.domain.usecase.UpdateEnglishTitlesUseCase
 import com.zc.bakamitai.feature.settings.domain.usecase.UpdateNewEpisodeAlertsUseCase
 import com.zc.bakamitai.feature.settings.domain.usecase.UpdateThemeModeUseCase
 import com.zc.bakamitai.feature.settings.domain.usecase.UpdateTimeFormatUseCase
 import com.zc.bakamitai.feature.settings.domain.usecase.UpdateWeekStartUseCase
 import com.zc.bakamitai.feature.settings.presentation.component.alertspreference.mapper.toAlertsPreferenceUIState
+import com.zc.bakamitai.feature.settings.presentation.component.switchpreference.mapper.toEnglishTitlesUIState
 import com.zc.bakamitai.feature.settings.presentation.mapper.toThemePicker
 import com.zc.bakamitai.feature.settings.presentation.mapper.toTimeFormatPicker
 import com.zc.bakamitai.feature.settings.presentation.mapper.toVersionLabel
@@ -48,6 +50,7 @@ class SettingsViewModel(
     private val updateTimeFormat: UpdateTimeFormatUseCase,
     private val updateThemeMode: UpdateThemeModeUseCase,
     private val updateNewEpisodeAlerts: UpdateNewEpisodeAlertsUseCase,
+    private val updateEnglishTitles: UpdateEnglishTitlesUseCase,
     private val getReleaseAlertsStatus: GetReleaseAlertsStatusUseCase,
 ) : ViewModel() {
 
@@ -68,6 +71,7 @@ class SettingsViewModel(
                 timeFormat = settings.timeFormat.toTimeFormatPicker(),
                 theme = settings.themeMode.toThemePicker(),
                 alerts = settings.toAlertsPreferenceUIState(status),
+                englishTitles = settings.toEnglishTitlesUIState(),
             )
         }.stateIn(
             scope = viewModelScope,
@@ -97,6 +101,8 @@ class SettingsViewModel(
             is SettingsIntent.ThemeSelected -> saveChoice { updateThemeMode(intent.option.toThemeMode()) }
 
             is SettingsIntent.AlertsToggled -> toggleAlerts(intent.enabled)
+
+            is SettingsIntent.EnglishTitlesToggled -> saveChoice { updateEnglishTitles(intent.enabled) }
 
             SettingsIntent.AllowNotificationsClicked -> sendEffect(SettingsEffect.RequestNotifications)
 

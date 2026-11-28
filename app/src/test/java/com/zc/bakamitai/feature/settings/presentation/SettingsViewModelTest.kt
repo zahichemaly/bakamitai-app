@@ -17,11 +17,13 @@ import com.zc.bakamitai.feature.bookmarks.domain.usecase.GetReleaseAlertsStatusU
 import com.zc.bakamitai.feature.settings.domain.model.AppInfo
 import com.zc.bakamitai.feature.settings.domain.repository.FakeAppInfoRepository
 import com.zc.bakamitai.feature.settings.domain.usecase.GetAppInfoUseCase
+import com.zc.bakamitai.feature.settings.domain.usecase.UpdateEnglishTitlesUseCase
 import com.zc.bakamitai.feature.settings.domain.usecase.UpdateNewEpisodeAlertsUseCase
 import com.zc.bakamitai.feature.settings.domain.usecase.UpdateThemeModeUseCase
 import com.zc.bakamitai.feature.settings.domain.usecase.UpdateTimeFormatUseCase
 import com.zc.bakamitai.feature.settings.domain.usecase.UpdateWeekStartUseCase
 import com.zc.bakamitai.feature.settings.presentation.component.alertspreference.mapper.toAlertsPreferenceUIState
+import com.zc.bakamitai.feature.settings.presentation.component.switchpreference.mapper.toEnglishTitlesUIState
 import com.zc.bakamitai.feature.settings.presentation.mapper.toThemePicker
 import com.zc.bakamitai.feature.settings.presentation.mapper.toTimeFormatPicker
 import com.zc.bakamitai.feature.settings.presentation.mapper.toWeekStartPicker
@@ -59,6 +61,7 @@ class SettingsViewModelTest {
         updateTimeFormat = UpdateTimeFormatUseCase(settings),
         updateThemeMode = UpdateThemeModeUseCase(settings),
         updateNewEpisodeAlerts = UpdateNewEpisodeAlertsUseCase(settings),
+        updateEnglishTitles = UpdateEnglishTitlesUseCase(settings),
         getReleaseAlertsStatus = GetReleaseAlertsStatusUseCase(settings, notifier),
     )
 
@@ -74,6 +77,7 @@ class SettingsViewModelTest {
         timeFormat = appSettings.timeFormat.toTimeFormatPicker(),
         theme = appSettings.themeMode.toThemePicker(),
         alerts = appSettings.toAlertsPreferenceUIState(status),
+        englishTitles = appSettings.toEnglishTitlesUIState(),
         versionLabel = versionLabel,
         isAboutVisible = true,
     )
@@ -282,6 +286,29 @@ class SettingsViewModelTest {
             assertEquals(SettingsEffect.ShowError(genericError), awaitItem())
         }
         assertTrue(viewModel.state.value.alerts?.isChecked == true)
+    }
+
+    @Test
+    fun `switching English titles saves the choice and shows it`() = runTest {
+        val viewModel = subscribedViewModel()
+
+        viewModel.onIntent(SettingsIntent.EnglishTitlesToggled(enabled = true))
+        runCurrent()
+
+        assertEquals(listOf<Any>(true), settings.writes)
+        assertEquals(true, viewModel.state.value.englishTitles?.isChecked)
+    }
+
+    @Test
+    fun `a failed English titles save shows the error`() = runTest {
+        settings.failWrites = true
+        val viewModel = subscribedViewModel()
+
+        viewModel.effect.test {
+            viewModel.onIntent(SettingsIntent.EnglishTitlesToggled(enabled = true))
+            assertEquals(SettingsEffect.ShowError(genericError), awaitItem())
+        }
+        assertEquals(false, viewModel.state.value.englishTitles?.isChecked)
     }
 
     @Test

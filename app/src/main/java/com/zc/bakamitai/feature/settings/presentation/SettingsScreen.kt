@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +55,9 @@ import com.zc.bakamitai.feature.settings.presentation.component.pickerpreference
 import com.zc.bakamitai.feature.settings.presentation.component.pickerpreference.PickerPreferenceView
 import com.zc.bakamitai.feature.settings.presentation.component.settingsfooter.SettingsFooterView
 import com.zc.bakamitai.feature.settings.presentation.component.settingssection.SettingsSectionView
+import com.zc.bakamitai.feature.settings.presentation.component.switchpreference.SwitchPreferenceSkeletonView
+import com.zc.bakamitai.feature.settings.presentation.component.switchpreference.SwitchPreferenceView
+import com.zc.bakamitai.feature.settings.presentation.component.switchpreference.mapper.toEnglishTitlesUIState
 import com.zc.bakamitai.feature.settings.presentation.mapper.toThemePicker
 import com.zc.bakamitai.feature.settings.presentation.mapper.toTimeFormatPicker
 import com.zc.bakamitai.feature.settings.presentation.mapper.toWeekStartPicker
@@ -209,10 +213,13 @@ private fun GeneralSection(state: SettingsState, onIntent: (SettingsIntent) -> U
     }
 }
 
-/** The theme's picker row (a palette), or its placeholder in a skeleton. */
+/** The theme's picker row (a palette) and the English titles switch, or their placeholders in one skeleton. */
 @Composable
 private fun AppearanceSection(state: SettingsState, onIntent: (SettingsIntent) -> Unit, modifier: Modifier = Modifier) {
     val onThemeClick = remember(onIntent) { { onIntent(SettingsIntent.PickerClicked(SettingsPicker.THEME)) } }
+    val onEnglishTitlesChange = remember(onIntent) {
+        { enabled: Boolean -> onIntent(SettingsIntent.EnglishTitlesToggled(enabled)) }
+    }
     SettingsSectionView(
         title = UiText.StringResource(StringResource.settings_section_appearance),
         accentColor = MaterialTheme.colorScheme.secondary,
@@ -220,15 +227,31 @@ private fun AppearanceSection(state: SettingsState, onIntent: (SettingsIntent) -
         contentPadding = BakaMitaiTheme.spacing.xs,
     ) {
         val theme = state.theme
-        if (state.isLoading || theme == null) {
-            SkeletonView { PickerPreferenceSkeletonView(icon = Icons.Outlined.Palette) }
+        val englishTitles = state.englishTitles
+        if (state.isLoading || theme == null || englishTitles == null) {
+            SkeletonView {
+                PickerRows {
+                    PickerPreferenceSkeletonView(icon = Icons.Outlined.Palette)
+                    SwitchPreferenceSkeletonView(
+                        icon = Icons.Outlined.Translate,
+                        title = UiText.StringResource(StringResource.settings_english_titles_title),
+                    )
+                }
+            }
         } else {
-            PickerPreferenceView(
-                icon = Icons.Outlined.Palette,
-                title = theme.title,
-                value = theme.valueLabel,
-                onClick = onThemeClick,
-            )
+            PickerRows {
+                PickerPreferenceView(
+                    icon = Icons.Outlined.Palette,
+                    title = theme.title,
+                    value = theme.valueLabel,
+                    onClick = onThemeClick,
+                )
+                SwitchPreferenceView(
+                    state = englishTitles,
+                    icon = Icons.Outlined.Translate,
+                    onCheckedChange = onEnglishTitlesChange,
+                )
+            }
         }
     }
 }
@@ -344,6 +367,7 @@ private class SettingsStatePreviewProvider : PreviewParameterProvider<SettingsSt
             AppSettings(WeekStart.SUNDAY, TimeFormat.TWENTY_FOUR_HOUR, ThemeMode.DARK, newEpisodeAlerts = false),
             ReleaseAlertsStatus.OFF,
         ),
+        loaded(AppSettings(englishTitles = true), ReleaseAlertsStatus.ON),
         loaded(AppSettings(), ReleaseAlertsStatus.BLOCKED),
         loaded(AppSettings(), ReleaseAlertsStatus.ON).copy(openPicker = SettingsPicker.THEME),
         loaded(AppSettings(), ReleaseAlertsStatus.ON).copy(isAboutVisible = false),
@@ -355,6 +379,7 @@ private class SettingsStatePreviewProvider : PreviewParameterProvider<SettingsSt
         timeFormat = settings.timeFormat.toTimeFormatPicker(),
         theme = settings.themeMode.toThemePicker(),
         alerts = settings.toAlertsPreferenceUIState(status),
+        englishTitles = settings.toEnglishTitlesUIState(),
     )
 }
 
