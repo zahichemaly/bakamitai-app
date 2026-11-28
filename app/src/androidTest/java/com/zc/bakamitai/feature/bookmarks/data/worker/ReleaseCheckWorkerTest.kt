@@ -233,6 +233,9 @@ class ReleaseCheckWorkerTest {
         override suspend fun setNewEpisodeAlerts(enabled: Boolean): Result<Unit> =
             update { it.copy(newEpisodeAlerts = enabled) }
 
+        override suspend fun setEnglishTitles(enabled: Boolean): Result<Unit> =
+            update { it.copy(englishTitles = enabled) }
+
         private fun update(transform: (AppSettings) -> AppSettings): Result<Unit> {
             settings.update(transform)
             return Result.success(Unit)
