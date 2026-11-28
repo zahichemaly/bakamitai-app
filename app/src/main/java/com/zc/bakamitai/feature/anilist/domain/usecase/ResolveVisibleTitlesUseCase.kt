@@ -8,13 +8,11 @@ import com.zc.bakamitai.feature.anilist.domain.model.MatchResult
 import com.zc.bakamitai.feature.anilist.domain.model.VisibleTitleTracker
 import com.zc.bakamitai.feature.anilist.domain.repository.AniListRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.withContext
 import org.koin.core.annotation.Factory
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -80,7 +78,7 @@ class ResolveVisibleTitlesUseCase(
             val accepted = scoreCandidates(hints[index], candidates[index])
             MatchResult(show.slug, accepted?.candidate, accepted?.score)
         }
-        val saved = withContext(NonCancellable) { repository.saveMatches(results) }
+        val saved = repository.saveMatches(results)
         if (saved.isFailure) tracker.markFailed(batch.map { it.slug }, clock.now() + FAILURE_COOLDOWN)
         return saved.isSuccess
     }

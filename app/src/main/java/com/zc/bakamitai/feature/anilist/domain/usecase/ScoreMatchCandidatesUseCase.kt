@@ -32,8 +32,8 @@ class ScoreMatchCandidatesUseCase(private val parseHints: ParseTitleHintsUseCase
             .sortedByDescending { it.score }
         val best = ranked.firstOrNull() ?: return null
         val runnerUp = ranked.getOrNull(1)?.score ?: 0.0
-        val accepted = best.score >= ACCEPT_SCORE && (best.score - runnerUp >= ACCEPT_MARGIN || best.score >= SURE_SCORE)
-        return best.takeIf { accepted }
+        val clearWinner = best.score - runnerUp >= ACCEPT_MARGIN || best.score >= SURE_SCORE
+        return best.takeIf { best.score >= ACCEPT_SCORE && clearWinner }
     }
 
     private fun score(hints: TitleHints, candidate: MatchCandidate, marker: Int?, ordinal: Int?): Double {
