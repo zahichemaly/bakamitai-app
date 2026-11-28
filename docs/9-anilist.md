@@ -1,6 +1,6 @@
 # 9. AniList enrichment
 
-> **Status:** Draft · **Design:** none (planned from the owner's requirements, 2026-11-28; no Figma or Sketch link) · **Planned:** 2026-11-28
+> **Status:** Blocked — Gradle cannot run in the sandbox (no network), so nothing is built or tested; Phase 1 and the Settings switch are written, the rest of Phase 2 is not started (see §11) · **Design:** none (planned from the owner's requirements, 2026-11-28; no Figma or Sketch link) · **Planned:** 2026-11-28
 > **Spec:** [context.md §3.5](context.md#35-details), [§3.6](context.md#36-settings), [§5](context.md#5-local-persistence) · **API:** [anilist-api.md](anilist-api.md) (new; **unverified**, the sandbox could not reach anilist.co), [api.md §7](api.md#7-client-guidelines)
 > **Depends on:** [4-details.md](4-details.md), [5-bookmarks.md](5-bookmarks.md), [6-settings.md](6-settings.md), [7-backup.md](7-backup.md); touches [1-home.md](1-home.md), [2-schedule.md](2-schedule.md), [3-shows.md](3-shows.md)
 
@@ -512,3 +512,19 @@ Each step builds and passes the existing tests. **Done when** is the check.
 | Q18 | Fetch `coverImage` in the light pass? | No: SubsPlease covers exist and the extra bytes cost nothing useful. Add `coverImage { medium }` to the fragment only if a later feature needs it. |
 | Q19 | Should the list pass also run for Bookmarks when the toggle is off, because the Bookmarks screen may be used offline? | No; same rule for every list. |
 | Q15 | Should "Open on AniList" exist at all? | Yes: it is free (`siteUrl`) and satisfies the credit; drop it if the owner prefers. |
+
+## 11. Implementation notes
+
+No step is ticked: every **Done when** needs a Gradle run (unit tests, Detekt, build) or a device, and none was possible. Gradle cannot resolve AGP or the kotlin-dsl plugin (Google Maven is blocked by the proxy with 403, there is no Android SDK), and anilist.co and subsplease.org are unreachable.
+
+Written, uncompiled and untested: steps 2 to 10 in code (docs, settings key, title overlay, AniList domain, remote, local, data glue, Settings switch, backup), plus their unit tests.
+Not started: steps 11, 12a, 12b, 12 (titles in Home, Schedule, All Shows, Bookmarks, notifications; scroll hook), 13 to 16 (Details tabs, Cast sub-feature), 17 (accessibility pass), 18 (`AllowedAniListCallersTest`), the instrumented `AniListDaoTest`, 19 to 21 (previews and Compose reports, verification, `CLAUDE.md` final pass).
+
+Deviations and decisions:
+- Step 1: no live verification was possible. The fixtures under `app/src/test/resources/anilist/` are hand-written, and every query shape, the complexity limits (25 characters, 10 aliases) and the rate-limit headers stay **unverified**. `AniListQueries` says so in its KDoc.
+- The Room schema JSON for `AniListDatabase` (version 1) is not generated; the first `assembleDevelopmentDebug` writes it and it must be committed.
+- The `structure` skill got only the planned §1 change (a feature with no screen omits `presentation/`); `tech-stack` is unchanged.
+- Q-notes settled by the plan's recommendations: Details default tab Info; All Shows sort and sections stay on the SubsPlease title and search matches both; no manual match fix; no full staff screen; resolution on scroll only while *English titles* is on (Q17, Q19).
+- `ParseTitleHintsUseCase` strips suffixes with a tail-recursive function (Detekt jump-count rule); `normalize` drops apostrophes.
+- `AniListQueries.SEARCH` does not request `episodes` (the plan's §3.1 lists it); the scorer does not use it.
+- Detekt was never run; only a manual 120-column check and an import-order script were applied.
