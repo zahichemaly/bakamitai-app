@@ -19,4 +19,6 @@ interface SettingsRepository {
     suspend fun setThemeMode(value: ThemeMode): Result<Unit>
 
     suspend fun setNewEpisodeAlerts(enabled: Boolean): Result<Unit>
+
+    suspend fun setEnglishTitles(enabled: Boolean): Result<Unit>
 }
