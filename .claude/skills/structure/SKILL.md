@@ -97,7 +97,7 @@ com.zc.bakamitai/
 
 Rules:
 
-- **MUST** create all four feature subpackages — `data`, `domain`, `di`, `presentation` — for every feature.
+- **MUST** create all four feature subpackages — `data`, `domain`, `di`, `presentation` — for every feature that has a screen. A feature with **no screen of its own** (a data and domain provider used by other features' ViewModels, such as `feature/anilist`) omits `presentation/`.
 - Feature names are **lowercase**, no underscores or hyphens (`feature/userlist`, never `feature/UserList` or `feature/user_list`).
 - **NEVER** add top-level packages beyond `app`, `common`, `feature`. No layer-first packages (`com.zc.bakamitai.data`, `com.zc.bakamitai.ui`, `com.zc.bakamitai.viewmodels`, `com.zc.bakamitai.utils`).
 - **NEVER** add folders that are not in the tree (`helper/`, `base/`, `extensions/`, `manager/`). Place the code in the folder that matches its role.
