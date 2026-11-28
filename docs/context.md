@@ -2,7 +2,7 @@
 
 This file is the source of truth for **what BakaMitai is**, **what each screen does**, and **how each screen gets its data**. Read it before implementing any feature.
 
-- The SubsPlease endpoints, response shapes and quirks are documented in [api.md](api.md).
+- The SubsPlease endpoints, response shapes and quirks are documented in [api.md](api.md). The AniList enrichment API is in [anilist-api.md](anilist-api.md) (unverified: written without network access).
 - How to write the code (layers, packages, naming, libraries, quality bar) lives in the project skills under `.claude/skills/` (`architecture`, `structure`, `conventions`, `tech-stack`, `library-management`, `best-practices`). This file never overrides them. Where the product needs something those skills don't cover yet, it's listed under [Open decisions](#7-open-decisions).
 
 ---
@@ -15,13 +15,14 @@ This file is the source of truth for **what BakaMitai is**, **what each screen d
 - the **weekly** release schedule,
 - an A–Z catalogue of **all shows**,
 - the user's **bookmarked** shows,
-- a **details** page per show with its synopsis and per-episode download links.
+- a **details** page per show with tabs: **Info** (AniList titles, score, genres, synopsis...), **Cast & Staff** and **Episodes** (per-episode download links).
 
 Product principles:
 
 - **No accounts.** No sign-in, no backend of our own. Everything the user saves (bookmarks, settings) stays on the device.
 - **Material 3**: modern, sleek and easy on the eyes. Dark theme matters as much as light theme.
-- **Read-only client of SubsPlease.** All anime data comes from `https://subsplease.org`, which has no official public API. We call the same undocumented JSON endpoints its own website uses, and scrape HTML only where no JSON exists (see [api.md](api.md)).
+- **Read-only client of SubsPlease.** The show list, covers, schedule and downloads come from `https://subsplease.org`, which has no official public API. We call the same undocumented JSON endpoints its own website uses, and scrape HTML only where no JSON exists (see [api.md](api.md)).
+- **AniList as a read-only enrichment source** (no sign-in, no list sync): romaji / English / native titles, synopsis, score, genres, studios, format, status, next airing episode, staff and cast with voice actors ([anilist-api.md](anilist-api.md), plan [9-anilist.md](9-anilist.md)). Fetched only when the user opens Details or its Cast screen, and (only while *English titles* is on) for the shows a list screen is showing; never by a timer or a worker. Cached in Room.
 - **The app doesn't download files itself.** Download actions hand a magnet link, `.torrent` URL or XDCC page to another app (torrent client or browser).
 
 App identity: name `BakaMitai`, package `com.zc.bakamitai`, minSdk 27. Source code: `https://github.com/zahichemaly/BakaMitai`.
@@ -98,8 +99,10 @@ Opens when the user taps any anime on Home, Schedule or All Shows (and Bookmarks
 Content:
 
 - **Cover**, **title**, and a full-width **Bookmark** button under them.
-- **Synopsis**: collapsed to 3 lines, with an expand/collapse toggle. When the show has none (or only SubsPlease's "will be added later" placeholder), the card says "No synopsis yet." with no toggle.
-- **Downloads** section: a list of episodes, newest first, all collapsed when the screen opens. If the show has batches, show them in their own group above the episodes. Each episode expands to its links, **grouped by resolution** (1080p / 720p / SD). Each resolution offers **3 sources**:
+- A sticky **tab row** under the hero: **Info** (default), **Cast & Staff**, **Episodes** ([9-anilist.md §2](9-anilist.md#2-design-breakdown)).
+- **Info** tab: titles (romaji, English, native), key facts (score, format, status, episodes, season, studios), the next airing episode, the **synopsis** (AniList's when the show is matched, else SubsPlease's; collapsed to 3 lines with a toggle; when neither exists, "No synopsis yet."), genres, and a "Data from AniList" credit with an **Open on AniList** link. A show with no AniList match shows the SubsPlease synopsis and "No AniList info for this show yet".
+- **Cast & Staff** tab: 8 characters with their Japanese and English voice actors, 6 staff, and **See all**, which pushes the **Cast screen** (every character, 25 at a time as the user scrolls).
+- **Episodes** tab, the **Downloads** section: a list of episodes, newest first, all collapsed when the screen opens. If the show has batches, show them in their own group above the episodes. Each episode expands to its links, **grouped by resolution** (1080p / 720p / SD). Each resolution offers **3 sources**:
   - **Magnet**: opens the `magnet:` URI with an installed torrent client.
   - **Torrent**: opens the `.torrent` URL (hosted on nyaa.si).
   - **XDCC**: opens SubsPlease's XDCC search page for that file in the browser.
@@ -127,6 +130,7 @@ A pushed screen (back arrow; it covers the tabs, bottom bar or rail included), o
 | **First day of week** | Monday, Sunday | Monday | Tab order on Schedule |
 | **Time format** | 12-hour (AM/PM), 24-hour | 12-hour | Every time shown in the app, including screens already open |
 | **Theme** | System default, Light, Dark | System default | App color scheme and the system bars' icon colors, applied before the first frame |
+| **English titles** | On, Off | Off | Home, Schedule, All Shows, Bookmarks, Details and new notifications show AniList's English title where it is cached, and the SubsPlease title otherwise. On also lets list screens resolve the titles of the shows on screen ([9-anilist.md §4.8](9-anilist.md#48-list-title-resolution)). Last row of the Appearance card. |
 | **New-episode alerts** | On, Off | On | Off → no background checks' requests and no permission request on the first bookmark ([§3.7](#37-new-episode-alerts)); turning it on asks for the notification permission if Android blocks notifications |
 | **Backup and restore** | — | — | The DATA section's row: opens the Backup and restore screen (below). |
 | **About** | — | — | Opens `https://github.com/zahichemaly/BakaMitai`. Debug builds only: release builds have no About section. |
@@ -217,8 +221,9 @@ Settings use **Jetpack DataStore**; bookmarks (and their alert-tracking state) u
 
 | Data | Store | Shape |
 |---|---|---|
-| **Settings** | One Preferences DataStore file `settings` (`common/data/local/SettingsLocalDataSource`, `SettingsRepository`, `AppSettings` in `common/`) | Keys stored by enum name: `week_start` (`MONDAY` \| `SUNDAY`), `time_format` (`TWELVE_HOUR` \| `TWENTY_FOUR_HOUR`), `theme_mode` (`SYSTEM` \| `LIGHT` \| `DARK`), `new_episode_alerts` (Boolean, default `true`), Bookmarks' `bookmarks_sort` (`RECENTLY_ADDED` \| `TITLE` \| `NEXT_AIRING`), and the backup settings (`backup_folder_uri`, `backup_folder_name`, `backup_frequency`, `backup_max_count`, `backup_last_at`, [7-backup.md §4.2](7-backup.md#42-backup-preferences)) |
+| **Settings** | One Preferences DataStore file `settings` (`common/data/local/SettingsLocalDataSource`, `SettingsRepository`, `AppSettings` in `common/`) | Keys stored by enum name: `week_start` (`MONDAY` \| `SUNDAY`), `time_format` (`TWELVE_HOUR` \| `TWENTY_FOUR_HOUR`), `theme_mode` (`SYSTEM` \| `LIGHT` \| `DARK`), `new_episode_alerts` (Boolean, default `true`), `english_titles` (Boolean, default `false`), Bookmarks' `bookmarks_sort` (`RECENTLY_ADDED` \| `TITLE` \| `NEXT_AIRING`), and the backup settings (`backup_folder_uri`, `backup_folder_name`, `backup_frequency`, `backup_max_count`, `backup_last_at`, [7-backup.md §4.2](7-backup.md#42-backup-preferences)) |
 | **Bookmarks** | Room database `bookmarks.db` (`feature/bookmarks/data/local/`), one table, schema exported to `app/schemas/` | `slug` (primary key), `title`, `cover_url`, `added_at`; the weekly slot (`airing_day`, `airing_minute`, `airing_zone`, `airing_title`, `airing_checked_at`); alert tracking (`tracking_since`, `last_seen_episode`, `last_seen_released_at`, `resolved_through`). Details in [5-bookmarks.md §4.3](5-bookmarks.md#43-local-data). |
+| **AniList cache** | Room database `anilist.db` (`feature/anilist/data/local/`), schema exported to `app/schemas/`; **not** backed up, excluded from Android Auto Backup | `anilist_match` (slug -> AniList id, MAL id, three titles, `retry_after` for a miss), `anilist_media` (details JSON, 7-day TTL, 1 day while airing), `anilist_cast_page` (25 characters per page). [9-anilist.md §4.3](9-anilist.md#43-local-data) |
 
 - The **slug** is the bookmark key. It's what Details needs to reload the show.
 - Store the **absolute** cover URL so Bookmarks renders without extra lookups.
@@ -240,8 +245,10 @@ Follow the `structure` skill's `feature/[name]/{data,domain,di,presentation}` la
 | `details` | Details | show page (HTML), show episodes |
 | `bookmarks` | Bookmarks (+ the bookmark toggle used by Details, exposed through its `domain` use cases) and new-episode alerts | Bookmarks Room database, weekly schedule, search releases (alerts) |
 | `settings` | Settings | Settings DataStore (repository in `common/`) |
+| `anilist` | none (data and domain only; its use cases serve Home, Schedule, All Shows, Bookmarks, Details and the Cast screen) | AniList GraphQL, Room `anilist.db` |
+| `details/cast` (sub-feature of `details`) | Cast | AniList characters (through `anilist.domain`) |
 
-Shared across features (`common/`): the SubsPlease `HttpClient` ([api.md §7](api.md#7-client-guidelines)), any DTO used by two or more features (e.g. the schedule item and today's schedule, moved there by the Schedule plan), image-URL resolution (relative path → absolute, placeholder → `null`), the time formatter driven by the *Time format* setting, the UTC-offset label, `CoverImageView`, the top-level app bar and `EmptyStateView` (added by the All Shows plan, shared with Schedule). [2-schedule.md §5.1](2-schedule.md#51-shared-code-moved-from-featurehome) lists the moves.
+Shared across features (`common/`): the SubsPlease `HttpClient` ([api.md §7](api.md#7-client-guidelines)), any DTO used by two or more features (e.g. the schedule item and today's schedule, moved there by the Schedule plan), image-URL resolution (relative path → absolute, placeholder → `null`), the time formatter driven by the *Time format* setting, the UTC-offset label, `CoverImageView`, `TitleOverrides` with `ShowTitleRepository`, `ObserveTitleOverridesUseCase` and `GetTitleOverridesUseCase` (the *English titles* overlay), the `ReportVisibleSlugs` scroll hook, the top-level app bar and `EmptyStateView` (added by the All Shows plan, shared with Schedule). [2-schedule.md §5.1](2-schedule.md#51-shared-code-moved-from-featurehome) lists the moves.
 
 A sketch of the domain models. Names follow the `conventions` skill: domain models take no suffix.
 

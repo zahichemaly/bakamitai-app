@@ -287,6 +287,7 @@ The JSON API covers every screen. RSS is listed only so nobody rediscovers it as
   - no polling and no background sync
   - fetch on screen open and on pull-to-refresh only
   - **Exception: new-episode alerts (Bookmarks plan, 2026-11-19).** Only while the user has bookmarks and new-episode alerts are on (the Settings switch, and Android lets the app post notifications). Event-driven, never periodic: a check runs 10 minutes after a bookmarked show's weekly slot, and retries over 24 hours (10 min, 30 min, 1 h, 2 h, 4 h, 8 h, 16 h, 24 h after the slot) only while that episode isn't out. A check makes **one** `f=search&s=` request for all bookmarks (`f=latest&p=1` only if it fails), plus one `f=search&s=<title>` per late show only when the newest releases no longer reach back to its slot (at most 5 per check). Slots come from `f=schedule` at most once a day. Budget: about one request per bookmarked show per week when episodes are on time.
+- **AniList** is a separate, read-only source ([anilist-api.md](anilist-api.md), unverified). The same rule holds: no polling, no timers, no background requests (workers, notifications and backups never call it); it is fetched on Details open, on the Cast screen's scroll, and, only while *English titles* is on, for the shows a list screen is showing, through one rate limiter.
 - **In-memory caches**, all invalidated by pull-to-refresh:
   - All shows list: for the process lifetime
   - weekly schedule: about 1 h
