@@ -111,12 +111,14 @@ class ScoreMatchCandidatesUseCase(private val parseHints: ParseTitleHintsUseCase
 
 private val COMBINING_MARKS = Regex("\\p{M}+")
 private val WHITESPACE = Regex("\\s+")
+private const val APOSTROPHES = "'\u2019\u2018`\u00B4"
 
-/** Lowercase, no diacritics, only letters and digits (CJK kept), single spaces. Curly and straight quotes agree. */
+/** Lowercase, no diacritics, no apostrophes, only letters and digits (CJK kept), single spaces. */
 internal fun normalize(text: String): String =
     Normalizer.normalize(text, Normalizer.Form.NFKD)
         .replace(COMBINING_MARKS, "")
         .lowercase()
+        .filterNot { it in APOSTROPHES }
         .map { if (it.isLetterOrDigit()) it else ' ' }
         .joinToString("")
         .trim()

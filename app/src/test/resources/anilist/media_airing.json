@@ -1,0 +1,15 @@
+{"data":{"Media":{
+"id":163134,"siteUrl":"https://anilist.co/anime/163134",
+"title":{"romaji":"Re:Zero kara Hajimeru Isekai Seikatsu 3rd Season","english":null,"native":"Re:ゼロから始める異世界生活 第3期"},
+"description":"Subaru returns to the capital.<br><br>The <i>third</i> arc &amp; more.<br><br>(Source: Crunchyroll)",
+"format":"TV","status":"RELEASING","episodes":null,"season":"FALL","seasonYear":2024,
+"startDate":{"year":2024,"month":10,"day":2},"endDate":{"year":null,"month":null,"day":null},
+"averageScore":78,"genres":["Drama","Fantasy"],
+"studios":{"nodes":[{"id":103,"name":"White Fox"}]},
+"nextAiringEpisode":{"episode":9,"airingAt":1767096000},
+"staff":{"edges":[{"role":"Director","node":{"id":1,"name":{"full":"Masaharu Watanabe","native":"渡邊政治"},"image":{"large":"https://s4.anilist.co/staff1.jpg"}}},{"role":"Series Composition","node":{"id":2,"name":{"full":"Makoto Fuji","native":null},"image":null}}]},
+"characters":{"pageInfo":{"currentPage":1,"hasNextPage":true},"edges":[
+{"role":"MAIN","node":{"id":88747,"name":{"full":"Subaru Natsuki","native":"ナツキ・スバル"},"image":{"large":"https://s4.anilist.co/c1.jpg"}},"japanese":[{"id":95991,"name":{"full":"Yuusuke Kobayashi","native":"小林裕介"},"image":{"large":"https://s4.anilist.co/v1.jpg"}}],"english":[{"id":95001,"name":{"full":"Chris Wehkamp","native":null},"image":null}]},
+{"role":"MAIN","node":{"id":118735,"name":{"full":"Emilia","native":"エミリア"},"image":{"large":"https://s4.anilist.co/c2.jpg"}},"japanese":[{"id":95992,"name":{"full":"Rie Takahashi","native":"高橋李依"},"image":null}],"english":[]},
+{"role":"SUPPORTING","node":{"id":88747,"name":{"full":"Subaru Natsuki","native":"ナツキ・スバル"},"image":null},"japanese":[],"english":[]}
+]}}}}
