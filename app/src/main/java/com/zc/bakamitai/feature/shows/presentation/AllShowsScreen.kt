@@ -63,6 +63,7 @@ import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.ui.theme.BakaMitaiTheme
 import com.zc.bakamitai.common.ui.util.AdaptivePreviews
+import com.zc.bakamitai.common.ui.util.ReportVisibleSlugs
 import com.zc.bakamitai.common.ui.util.centeredContentPadding
 import com.zc.bakamitai.feature.shows.presentation.component.letterchip.LetterChipSkeletonView
 import com.zc.bakamitai.feature.shows.presentation.component.letterchip.LetterChipView
@@ -312,6 +313,12 @@ private fun AllShowsContent(
             .collect { focusManager.clearFocus() }
     }
     val onShowClick = remember(onIntent) { { slug: String -> onIntent(AllShowsIntent.ShowClicked(slug)) } }
+    val slugsAt = remember(state.sections) { sectionSlugsAt(state.sections) }
+    ReportVisibleSlugs(
+        state = listState,
+        slugsAt = slugsAt,
+        onSlugs = { slugs -> onIntent(AllShowsIntent.VisibleSlugsChanged(slugs)) },
+    )
     ShowsList(listState = listState, modifier = modifier) {
         if (state.showNoResults) {
             item(key = CONTENT_TYPE_EMPTY, contentType = CONTENT_TYPE_EMPTY) {
@@ -343,6 +350,15 @@ private fun AllShowsContent(
             }
         }
     }
+}
+
+/**
+ * The show at each lazy index of [AllShowsContent]'s list, for the English titles pass: per section a sticky
+ * header (no show), then its rows; the footer has none.
+ */
+private fun sectionSlugsAt(sections: ImmutableList<ShowSectionUIModel>): (Int) -> List<String> {
+    val slugs = sections.flatMap { section -> listOf(null) + section.rows.map { it.slug } }
+    return { index -> listOfNotNull(slugs.getOrNull(index)) }
 }
 
 /** The list behind both the content and its skeleton, so the two line up exactly. */

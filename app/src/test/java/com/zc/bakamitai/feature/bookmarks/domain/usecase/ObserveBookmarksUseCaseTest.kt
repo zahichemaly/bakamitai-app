@@ -1,8 +1,10 @@
 package com.zc.bakamitai.feature.bookmarks.domain.usecase
 
 import app.cash.turbine.test
+import com.zc.bakamitai.common.domain.model.ShowSlug
 import com.zc.bakamitai.common.domain.util.FixedTimeZoneProvider
 import com.zc.bakamitai.common.util.FixedClock
+import com.zc.bakamitai.feature.anilist.domain.TitleOverlayFakes
 import com.zc.bakamitai.feature.bookmarks.domain.BookmarksTestData.bookmark
 import com.zc.bakamitai.feature.bookmarks.domain.BookmarksTestData.slot
 import com.zc.bakamitai.feature.bookmarks.domain.model.BookmarkSort
@@ -29,7 +31,9 @@ class ObserveBookmarksUseCaseTest {
     private val clock = FixedClock(Instant.parse("2026-11-19T10:00:00Z"))
     private val tokyo = TimeZone.of("Asia/Tokyo")
     private val repository = FakeBookmarkRepository()
-    private val useCase = ObserveBookmarksUseCase(repository, clock, FixedTimeZoneProvider(tokyo))
+    private val overlay = TitleOverlayFakes()
+    private val useCase =
+        ObserveBookmarksUseCase(repository, clock, FixedTimeZoneProvider(tokyo), overlay.observeTitleOverrides())
 
     /** Thursday 21:30 Tokyo: later today. */
     private val tonight = slot(DayOfWeek.THURSDAY, LocalTime(21, 30), timeZone = tokyo)
@@ -58,6 +62,24 @@ class ObserveBookmarksUseCaseTest {
 
         useCase(BookmarkSort.TITLE).test {
             assertEquals(listOf("bleach", "dandadan", "frieren"), awaitItem().slugs())
+        }
+    }
+
+    @Test
+    fun `with English titles on, shows carry them and title order follows them`() = runTest {
+        overlay.titles.titles.value = mapOf(ShowSlug("frieren") to "Frieren: Beyond Journey's End")
+        repository.bookmarks.value = listOf(frieren, dandadan, bleach)
+
+        useCase(BookmarkSort.TITLE).test {
+            assertEquals(listOf("bleach", "dandadan", "frieren"), awaitItem().slugs())
+
+            overlay.setEnglishTitles(true)
+            val english = awaitItem()
+            assertEquals(listOf("bleach", "dandadan", "frieren"), english.slugs())
+            assertEquals("Frieren: Beyond Journey's End", english.last().bookmark.show.title)
+
+            overlay.titles.titles.value = mapOf(ShowSlug("frieren") to "A Frieren")
+            assertEquals(listOf("frieren", "bleach", "dandadan"), awaitItem().slugs())
         }
     }
 

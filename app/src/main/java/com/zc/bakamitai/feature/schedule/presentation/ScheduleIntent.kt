@@ -27,4 +27,7 @@ sealed interface ScheduleIntent {
     data class ShowClicked(val slug: String) : ScheduleIntent
 
     data object SettingsClicked : ScheduleIntent
+
+    /** The shows on screen plus a lookahead, reported by the grid after it settles (docs/9-anilist.md §4.8). */
+    data class VisibleSlugsChanged(val slugs: List<String>) : ScheduleIntent
 }

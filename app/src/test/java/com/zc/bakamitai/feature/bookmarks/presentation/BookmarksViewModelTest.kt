@@ -10,6 +10,7 @@ import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.util.FixedClock
 import com.zc.bakamitai.common.util.MainDispatcherRule
+import com.zc.bakamitai.feature.anilist.domain.TitleOverlayFakes
 import com.zc.bakamitai.feature.bookmarks.domain.BookmarksTestData.bookmark
 import com.zc.bakamitai.feature.bookmarks.domain.BookmarksTestData.watch
 import com.zc.bakamitai.feature.bookmarks.domain.model.BookmarkSort
@@ -74,7 +75,12 @@ class BookmarksViewModelTest {
     private val networkError = ErrorUIModel(UiText.StringResource(StringResource.error_network), isRetryable = true)
 
     private fun createViewModel() = BookmarksViewModel(
-        observeBookmarks = ObserveBookmarksUseCase(repository, clock, timeZoneProvider),
+        observeBookmarks = ObserveBookmarksUseCase(
+            repository,
+            clock,
+            timeZoneProvider,
+            overlay.observeTitleOverrides(),
+        ),
         observeBookmarkSort = ObserveBookmarkSortUseCase(sortRepository),
         updateBookmarkSort = UpdateBookmarkSortUseCase(sortRepository),
         refreshAiringSlots = RefreshAiringSlotsUseCase(
@@ -88,7 +94,10 @@ class BookmarksViewModelTest {
         removeBookmark = RemoveBookmarkUseCase(repository, scheduler),
         restoreBookmark = RestoreBookmarkUseCase(repository, scheduler, clock),
         getAlertsStatus = GetReleaseAlertsStatusUseCase(settings, notifier),
+        resolveVisibleTitles = overlay.resolveVisibleTitles(),
     )
+
+    private val overlay by lazy { TitleOverlayFakes(settings = settings) }
 
     /** Keeps the `WhileSubscribed` state collected and runs the first load. */
     private fun TestScope.loadedViewModel(): BookmarksViewModel = createViewModel().also { viewModel ->

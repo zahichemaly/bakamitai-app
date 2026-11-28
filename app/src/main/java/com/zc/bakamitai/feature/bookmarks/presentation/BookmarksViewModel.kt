@@ -2,10 +2,12 @@ package com.zc.bakamitai.feature.bookmarks.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zc.bakamitai.common.domain.model.Show
 import com.zc.bakamitai.common.domain.model.ShowSlug
 import com.zc.bakamitai.common.ui.component.error.mapper.toErrorUIModel
 import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
+import com.zc.bakamitai.feature.anilist.domain.usecase.ResolveVisibleTitlesUseCase
 import com.zc.bakamitai.feature.bookmarks.domain.model.Bookmark
 import com.zc.bakamitai.feature.bookmarks.domain.model.BookmarkSort
 import com.zc.bakamitai.feature.bookmarks.domain.model.BookmarkedShow
@@ -32,7 +34,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -53,6 +57,7 @@ class BookmarksViewModel(
     private val removeBookmark: RemoveBookmarkUseCase,
     private val restoreBookmark: RestoreBookmarkUseCase,
     private val getAlertsStatus: GetReleaseAlertsStatusUseCase,
+    resolveVisibleTitles: ResolveVisibleTitlesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(BookmarksState())
@@ -65,6 +70,7 @@ class BookmarksViewModel(
         combine(observeBookmarkSort(), retries) { sort, _ -> sort }
             .flatMapLatest { sort ->
                 observeBookmarks(sort)
+                    .onEach { shows -> bookmarkedShows = shows.map { it.bookmark.show } }
                     .map { sort to Result.success(it) }
                     .catch { emit(sort to Result.failure(it)) }
             }
@@ -88,7 +94,14 @@ class BookmarksViewModel(
     /** The last alerts status read, for the chip's tap; `null` until read. Never exposed. */
     private var alertsStatus: ReleaseAlertsStatus? = null
 
+    /** The shows of the last list read, to look up the ones the grid reports as visible. Never exposed. */
+    private var bookmarkedShows: List<Show> = emptyList()
+
+    /** The shows on screen plus a lookahead, whose English titles the list pass resolves. */
+    private val visibleShows = MutableStateFlow<List<Show>>(emptyList())
+
     init {
+        resolveVisibleTitles(visibleShows).launchIn(viewModelScope)
         onIntent(BookmarksIntent.Load)
     }
 
@@ -120,13 +133,23 @@ class BookmarksViewModel(
 
             BookmarksIntent.AlertsChipClicked -> onAlertsChipClicked()
 
-            is BookmarksIntent.AlertsPermissionResult -> {
-                checkAlerts()
-                if (!intent.granted) sendEffect(BookmarksEffect.ShowAlertsDenied)
-            }
+            is BookmarksIntent.AlertsPermissionResult -> onAlertsPermissionResult(intent.granted)
 
             BookmarksIntent.SettingsClicked -> sendEffect(BookmarksEffect.OpenSettings)
+
+            is BookmarksIntent.VisibleSlugsChanged -> showVisible(intent.slugs)
         }
+    }
+
+    /** A show matched already shows its English title and is skipped by the pass, so the title here is SubsPlease's. */
+    private fun showVisible(slugs: List<String>) {
+        val shows = bookmarkedShows.associateBy { it.slug.value }
+        visibleShows.value = slugs.mapNotNull { shows[it] }
+    }
+
+    private fun onAlertsPermissionResult(granted: Boolean) {
+        checkAlerts()
+        if (!granted) sendEffect(BookmarksEffect.ShowAlertsDenied)
     }
 
     private fun checkAlerts() {

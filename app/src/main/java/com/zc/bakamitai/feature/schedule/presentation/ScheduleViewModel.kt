@@ -2,21 +2,28 @@ package com.zc.bakamitai.feature.schedule.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zc.bakamitai.common.domain.model.Show
 import com.zc.bakamitai.common.domain.usecase.GetSettingsUseCase
 import com.zc.bakamitai.common.domain.usecase.GetTodayDateUseCase
+import com.zc.bakamitai.common.domain.usecase.ObserveTitleOverridesUseCase
 import com.zc.bakamitai.common.ui.component.error.mapper.toErrorUIModel
+import com.zc.bakamitai.feature.anilist.domain.usecase.ResolveVisibleTitlesUseCase
 import com.zc.bakamitai.feature.schedule.domain.model.WeeklySchedule
 import com.zc.bakamitai.feature.schedule.domain.usecase.GetWeeklyScheduleUseCase
 import com.zc.bakamitai.feature.schedule.presentation.component.daychip.mapper.toDayChipUIModels
 import com.zc.bakamitai.feature.schedule.presentation.mapper.toUIModel
+import com.zc.bakamitai.feature.schedule.presentation.mapper.withTitles
 import com.zc.bakamitai.feature.schedule.presentation.model.StatusFilter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DayOfWeek
@@ -31,10 +38,11 @@ class ScheduleViewModel(
     private val getWeeklySchedule: GetWeeklyScheduleUseCase,
     private val getTodayDate: GetTodayDateUseCase,
     private val getSettings: GetSettingsUseCase,
+    observeTitleOverrides: ObserveTitleOverridesUseCase,
+    resolveVisibleTitles: ResolveVisibleTitlesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ScheduleState())
-    val state: StateFlow<ScheduleState> = _state.asStateFlow()
 
     private val _effect = Channel<ScheduleEffect>(Channel.BUFFERED)
     val effect: Flow<ScheduleEffect> = _effect.receiveAsFlow()
@@ -44,9 +52,25 @@ class ScheduleViewModel(
     /** The last successful load, re-reduced when the day or the filter changes. Never exposed. */
     private var schedule: WeeklySchedule? = null
 
+    /** The shows on screen plus a lookahead, whose English titles the list pass resolves. */
+    private val visibleShows = MutableStateFlow<List<Show>>(emptyList())
+
     init {
+        resolveVisibleTitles(visibleShows).launchIn(viewModelScope)
         onIntent(ScheduleIntent.Load)
     }
+
+    /**
+     * SubsPlease's titles live in [_state]; the English ones are laid over them last (docs/9-anilist.md §5.3).
+     * Declared after `init` so it starts from the state the first load set.
+     */
+    val state: StateFlow<ScheduleState> =
+        combine(_state, observeTitleOverrides()) { state, overrides -> state.withTitles(overrides) }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = _state.value,
+            )
 
     fun onIntent(intent: ScheduleIntent) {
         when (intent) {
@@ -67,6 +91,8 @@ class ScheduleViewModel(
             is ScheduleIntent.ShowClicked -> sendEffect(ScheduleEffect.OpenDetails(intent.slug))
 
             ScheduleIntent.SettingsClicked -> sendEffect(ScheduleEffect.OpenSettings)
+
+            is ScheduleIntent.VisibleSlugsChanged -> showVisible(intent.slugs)
         }
     }
 
@@ -123,6 +149,12 @@ class ScheduleViewModel(
         }
     }
 
+    private fun showVisible(slugs: List<String>) {
+        val loaded = schedule ?: return
+        val shows = loaded.days.flatMap { day -> day.shows.map { it.show } }.associateBy { it.slug.value }
+        visibleShows.value = slugs.mapNotNull { shows[it] }
+    }
+
     private fun selectDay(day: DayOfWeek) {
         val loaded = schedule ?: return
         _state.update { it.copy(selectedDay = day).withDay(loaded) }
@@ -148,5 +180,9 @@ class ScheduleViewModel(
 
     private fun sendEffect(effect: ScheduleEffect) {
         viewModelScope.launch { _effect.send(effect) }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

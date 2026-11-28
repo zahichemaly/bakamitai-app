@@ -15,6 +15,8 @@ import com.zc.bakamitai.common.domain.model.ThemeMode
 import com.zc.bakamitai.common.domain.model.TimeFormat
 import com.zc.bakamitai.common.domain.model.WeekStart
 import com.zc.bakamitai.common.domain.repository.SettingsRepository
+import com.zc.bakamitai.common.domain.repository.ShowTitleRepository
+import com.zc.bakamitai.common.domain.usecase.GetTitleOverridesUseCase
 import com.zc.bakamitai.common.domain.util.TimeZoneProvider
 import com.zc.bakamitai.feature.bookmarks.domain.model.AiringSlot
 import com.zc.bakamitai.feature.bookmarks.domain.model.Bookmark
@@ -40,6 +42,7 @@ import com.zc.bakamitai.feature.schedule.domain.usecase.GetWeeklyTemplateUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DayOfWeek
@@ -96,7 +99,11 @@ class ReleaseCheckWorkerTest {
                     clock = clock,
                     timeZoneProvider = timeZoneProvider,
                 ),
-                applyReleaseCheck = ApplyReleaseCheckUseCase(repository, notifier),
+                applyReleaseCheck = ApplyReleaseCheckUseCase(
+                    repository = repository,
+                    notifier = notifier,
+                    getTitleOverrides = GetTitleOverridesUseCase(settings, NoEnglishTitles),
+                ),
                 scheduleNextCheck = ScheduleNextReleaseCheckUseCase(scheduler),
             )
         }
@@ -217,6 +224,12 @@ class ReleaseCheckWorkerTest {
         override fun notify(alerts: List<EpisodeAlert>) {
             events += if (alerts.isEmpty()) "notify none" else "notify " + alerts.joinToString { it.episode }
         }
+    }
+
+    private object NoEnglishTitles : ShowTitleRepository {
+        override fun observeEnglishTitles(): Flow<Map<ShowSlug, String>> = flowOf(emptyMap())
+
+        override suspend fun getEnglishTitles(): Map<ShowSlug, String> = emptyMap()
     }
 
     private class InMemorySettingsRepository : SettingsRepository {
