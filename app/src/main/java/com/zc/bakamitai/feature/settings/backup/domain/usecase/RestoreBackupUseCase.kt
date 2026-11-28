@@ -48,6 +48,7 @@ class RestoreBackupUseCase(
             { settings.setTimeFormat(restored.timeFormat) },
             { settings.setThemeMode(restored.themeMode) },
             { settings.setNewEpisodeAlerts(restored.newEpisodeAlerts) },
+            { settings.setEnglishTitles(restored.englishTitles) },
             { bookmarkSort.setSort(backup.bookmarkSort) },
         )
         val failure = writes.firstNotNullOfOrNull { write -> write().exceptionOrNull() }

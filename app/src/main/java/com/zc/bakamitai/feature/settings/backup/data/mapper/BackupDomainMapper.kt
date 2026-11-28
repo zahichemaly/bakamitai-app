@@ -19,6 +19,7 @@ fun Backup.toDTO(): BackupDTO = BackupDTO(
         timeFormat = settings.timeFormat.name,
         themeMode = settings.themeMode.name,
         newEpisodeAlerts = settings.newEpisodeAlerts,
+        englishTitles = settings.englishTitles,
         bookmarksSort = bookmarkSort.name,
     ),
     bookmarks = bookmarks.map { it.toBackupDTO() },

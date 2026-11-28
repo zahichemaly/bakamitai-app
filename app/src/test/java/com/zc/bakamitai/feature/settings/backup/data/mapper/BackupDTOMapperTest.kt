@@ -29,6 +29,7 @@ class BackupDTOMapperTest {
             "\"created_at\":${NOW.toEpochMilliseconds()}",
             "\"week_start\":\"SUNDAY\"",
             "\"bookmarks_sort\":\"TITLE\"",
+            "\"english_titles\":true",
             "\"slug\":\"frieren\"",
         ).forEach { key -> assertTrue(key in text, "$key missing from $text") }
     }
@@ -46,6 +47,23 @@ class BackupDTOMapperTest {
         assertEquals(BookmarkSort.RECENTLY_ADDED, backup.bookmarkSort)
         assertEquals(emptyList(), backup.bookmarks)
         assertEquals("", backup.appVersion)
+    }
+
+    @Test
+    fun `an older file without english_titles restores the default, a wrong type is ignored`() {
+        val old = appJson.decodeFromString(
+            BackupDTO.serializer(),
+            """{"version":1,"created_at":0,"settings":{"new_episode_alerts":false}}""",
+        )
+        assertEquals(false, old.toDomain().settings.englishTitles)
+        assertEquals(false, old.toDomain().settings.newEpisodeAlerts)
+    }
+
+    @Test
+    fun `the file holds no AniList data`() {
+        val text = appJson.encodeToString(BackupDTO.serializer(), backup().toDTO())
+
+        assertTrue("anilist" !in text.lowercase().replace("english_titles", ""), text)
     }
 
     @Test

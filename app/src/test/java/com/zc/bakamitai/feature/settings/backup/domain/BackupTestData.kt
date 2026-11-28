@@ -24,6 +24,7 @@ object BackupTestData {
             timeFormat = TimeFormat.TWENTY_FOUR_HOUR,
             themeMode = ThemeMode.DARK,
             newEpisodeAlerts = false,
+            englishTitles = true,
         ),
         bookmarkSort: BookmarkSort = BookmarkSort.TITLE,
     ) = Backup(

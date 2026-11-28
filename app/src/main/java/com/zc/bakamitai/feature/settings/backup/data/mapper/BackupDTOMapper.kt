@@ -28,6 +28,7 @@ fun BackupDTO.toDomain(): Backup {
             timeFormat = settings?.timeFormat.toEnumOrNull<TimeFormat>() ?: defaults.timeFormat,
             themeMode = settings?.themeMode.toEnumOrNull<ThemeMode>() ?: defaults.themeMode,
             newEpisodeAlerts = settings?.newEpisodeAlerts ?: defaults.newEpisodeAlerts,
+            englishTitles = settings?.englishTitles ?: defaults.englishTitles,
         ),
         bookmarkSort = settings?.bookmarksSort.toEnumOrNull<BookmarkSort>() ?: BookmarkSort.RECENTLY_ADDED,
         bookmarks = bookmarks.orEmpty()

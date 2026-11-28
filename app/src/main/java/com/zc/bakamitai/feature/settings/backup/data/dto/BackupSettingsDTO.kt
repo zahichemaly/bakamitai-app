@@ -10,5 +10,6 @@ data class BackupSettingsDTO(
     @SerialName("time_format") val timeFormat: String?,
     @SerialName("theme_mode") val themeMode: String?,
     @SerialName("new_episode_alerts") val newEpisodeAlerts: Boolean?,
+    @SerialName("english_titles") val englishTitles: Boolean? = null,
     @SerialName("bookmarks_sort") val bookmarksSort: String?,
 )
