@@ -95,6 +95,10 @@ git push origin v2.0.1-6-production
   create multiline tags from its **Terminal**.
 - Each version code can be uploaded to Play only once, so every new build needs a higher code.
 - A production tag fails, changing nothing, if Alpha doesn't have that version code.
+- Once Play has the build, the workflow also creates the tag's
+  [GitHub release](https://github.com/zahichemaly/bakamitai-app/releases): a pre-release for `-internal`, `-alpha` and
+  `-beta`, the latest release for `-production`. It holds the same notes, then GitHub's generated changes since the
+  previous full release.
 
 Setup, secrets and troubleshooting: [docs/8-play-release.md](docs/8-play-release.md).
 
