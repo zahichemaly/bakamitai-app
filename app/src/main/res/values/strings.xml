@@ -148,6 +148,71 @@
     <string name="details_clip_label">Link</string>
     <string name="details_alerts_denied">New-episode alerts are off. You can turn them on in Settings.</string>
 
+    <!-- Details tabs and AniList (docs/9-anilist.md) -->
+    <string name="details_tab_info">Info</string>
+    <string name="details_tab_cast">Cast &amp; Staff</string>
+    <string name="details_tab_episodes">Episodes</string>
+    <string name="anilist_title_romaji">ROMAJI</string>
+    <string name="anilist_title_english">ENGLISH</string>
+    <string name="anilist_title_native">NATIVE</string>
+    <string name="anilist_fact_score">Score</string>
+    <string name="anilist_fact_format">Format</string>
+    <string name="anilist_fact_status">Status</string>
+    <string name="anilist_fact_episodes">Episodes</string>
+    <string name="anilist_fact_season">Season</string>
+    <string name="anilist_fact_studios">Studios</string>
+    <string name="anilist_score">%1$d%%</string>
+    <string name="anilist_episodes_unknown">\?</string>
+    <string name="anilist_season_label">%1$s %2$d</string>
+    <string name="anilist_season_winter">Winter</string>
+    <string name="anilist_season_spring">Spring</string>
+    <string name="anilist_season_summer">Summer</string>
+    <string name="anilist_season_fall">Fall</string>
+    <string name="anilist_format_tv">TV</string>
+    <string name="anilist_format_tv_short">TV Short</string>
+    <string name="anilist_format_movie">Movie</string>
+    <string name="anilist_format_special">Special</string>
+    <string name="anilist_format_ova">OVA</string>
+    <string name="anilist_format_ona">ONA</string>
+    <string name="anilist_format_music">Music</string>
+    <string name="anilist_status_finished">Finished</string>
+    <string name="anilist_status_releasing">Airing</string>
+    <string name="anilist_status_not_yet_released">Not yet aired</string>
+    <string name="anilist_status_cancelled">Cancelled</string>
+    <string name="anilist_status_hiatus">On hiatus</string>
+    <string name="anilist_next_episode_title">Next episode</string>
+    <string name="anilist_next_episode">Episode %1$d</string>
+    <string name="anilist_next_episode_when">%1$s · %2$s</string>
+    <string name="anilist_genres_title">Genres</string>
+    <string name="anilist_attribution">Data from AniList</string>
+    <string name="anilist_open">Open on AniList</string>
+    <string name="details_info_none_title">No more details yet</string>
+    <string name="details_info_none_message">There\'s nothing more to show about this show for now.</string>
+    <string name="details_info_error_network">Can\'t load this show\'s details. Check your connection and try again.</string>
+    <string name="details_info_error_busy">Too many requests right now. Try again in a minute.</string>
+    <string name="cast_section_characters">Characters</string>
+    <string name="cast_section_staff">Staff</string>
+    <string name="cast_see_all">See all</string>
+    <string name="cast_title">Cast</string>
+    <string name="cast_empty_title">No cast information yet</string>
+    <string name="cast_empty_message">No characters are listed for this show yet.</string>
+    <string name="cast_load_more_error">Couldn\'t load more</string>
+    <string name="cast_role_main">MAIN</string>
+    <string name="cast_role_supporting">SUPPORTING</string>
+    <string name="cast_role_background">BACKGROUND</string>
+    <string name="cast_voice_japanese">JP</string>
+    <string name="cast_voice_english">EN</string>
+    <string name="cd_cast_character">%1$s, %2$s</string>
+    <string name="cd_cast_character_no_role">%1$s</string>
+    <string name="cd_cast_voice_japanese">Japanese voice: %1$s</string>
+    <string name="cd_cast_voice_english">English voice: %1$s</string>
+    <string name="cd_cast_role_main">main character</string>
+    <string name="cd_cast_role_supporting">supporting character</string>
+    <string name="cd_cast_role_background">background character</string>
+    <string name="cd_cast_staff">%1$s, %2$s</string>
+    <string name="cd_details_tabs">Show sections</string>
+    <string name="anilist_sentences">%1$s. %2$s</string>
+
     <!-- Bookmarks (feature/bookmarks) -->
     <string name="bookmarks_app_bar_subtitle">BOOKMARKS</string>
     <string name="bookmarks_sort_recently_added">Recently added</string>
@@ -197,6 +262,8 @@
     <string name="settings_time_format_title">Time format</string>
     <string name="settings_time_format_12h">12-hour (AM/PM)</string>
     <string name="settings_time_format_24h">24-hour</string>
+    <string name="settings_english_titles_title">English titles</string>
+    <string name="settings_english_titles_description">Show English titles where AniList has them. Other shows keep their SubsPlease title.</string>
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_system">System default</string>
     <string name="settings_theme_system_description">Follows your device\'s dark &amp; light mode</string>
@@ -215,6 +282,53 @@
     <!-- %1$s: the app's version name, "2.0.0". -->
     <string name="settings_footer_version">BakaMitai v%1$s</string>
     <string name="settings_footer_disclaimer">Unofficial app. Release data from subsplease.org.</string>
+    <string name="settings_section_data">DATA</string>
+    <string name="settings_backup_title">Backup and restore</string>
+    <string name="settings_backup_description">Create, restore and automatic backups</string>
+
+    <!-- Backup and restore (feature/settings, docs/7-backup.md) -->
+    <string name="backup_title">Backup and restore</string>
+    <!-- Section titles are stored uppercase (DESIGN.md labels). -->
+    <string name="backup_section_folder">BACKUP FOLDER</string>
+    <string name="backup_section_manual">MANUAL</string>
+    <string name="backup_section_automatic">AUTOMATIC</string>
+    <string name="backup_folder_title">Backup folder</string>
+    <string name="backup_folder_not_set">Not set</string>
+    <string name="backup_create_title">Create backup</string>
+    <string name="backup_create_running">Creating backup…</string>
+    <!-- %1$s: the date, "Nov 26, 2026"; %2$s: the time, "10:47 AM". -->
+    <string name="backup_last">Last backup: %1$s, %2$s</string>
+    <string name="backup_never">No backups yet</string>
+    <string name="backup_restore_title">Restore backup</string>
+    <string name="backup_restore_description">Add bookmarks and settings from a backup file</string>
+    <string name="backup_restore_running">Restoring…</string>
+    <string name="backup_frequency_title">Automatic backups</string>
+    <string name="backup_frequency_off">Off</string>
+    <string name="backup_frequency_6h">Every 6 hours</string>
+    <string name="backup_frequency_12h">Every 12 hours</string>
+    <string name="backup_frequency_daily">Daily</string>
+    <string name="backup_frequency_weekly">Weekly</string>
+    <string name="backup_max_title">Backups to keep</string>
+    <plurals name="backup_max_count">
+        <item quantity="one">%d backup</item>
+        <item quantity="other">%d backups</item>
+    </plurals>
+    <string name="backup_restore_dialog_title">Restore this backup?</string>
+    <string name="backup_restore_dialog_text">Its bookmarks are added to yours (the ones you have stay), and its settings replace your current ones.</string>
+    <string name="backup_restore_dialog_confirm">Restore</string>
+    <string name="backup_restore_dialog_cancel">Cancel</string>
+    <!-- %1$s: the backup folder's name. -->
+    <string name="backup_saved">Backup saved to %1$s.</string>
+    <plurals name="backup_restored">
+        <item quantity="one">Restored %d bookmark and your settings.</item>
+        <item quantity="other">Restored %d bookmarks and your settings.</item>
+    </plurals>
+    <string name="backup_restored_no_bookmarks">No new bookmarks. Your settings were restored.</string>
+    <string name="backup_error_no_folder">Choose a backup folder first.</string>
+    <string name="backup_error_folder">Can\'t write to the backup folder. Choose it again.</string>
+    <string name="backup_error_invalid_file">This file isn\'t a BakaMitai backup.</string>
+    <string name="backup_error_version">This backup is from a newer version of BakaMitai.</string>
+    <string name="backup_no_picker">No app on this device can pick files.</string>
 
     <!-- New-episode notifications (feature/bookmarks/presentation/notification) -->
     <string name="notification_channel_new_episodes">New episodes</string>

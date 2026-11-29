@@ -1,5 +1,6 @@
 package com.zc.bakamitai.feature.bookmarks.domain.usecase
 
+import com.zc.bakamitai.common.domain.usecase.ObserveTitleOverridesUseCase
 import com.zc.bakamitai.common.domain.util.TimeZoneProvider
 import com.zc.bakamitai.feature.bookmarks.domain.model.Bookmark
 import com.zc.bakamitai.feature.bookmarks.domain.model.BookmarkSort
@@ -19,17 +20,21 @@ import kotlin.time.Instant
 /**
  * The bookmarks in [BookmarkSort] order, each with its next airing in the device's time zone. Re-derived on every
  * change and every minute, so "TODAY 9:30 PM" moves on once the slot has passed; equal lists aren't re-emitted.
+ * Each show carries its displayed title (the English one while *English titles* is on, docs/9-anilist.md §5.3),
+ * and *Title A-Z* sorts by it. The stored bookmark keeps SubsPlease's title.
  */
 @Factory
 class ObserveBookmarksUseCase(
     private val repository: BookmarkRepository,
     private val clock: Clock,
     private val timeZoneProvider: TimeZoneProvider,
+    private val observeTitleOverrides: ObserveTitleOverridesUseCase,
 ) {
 
     operator fun invoke(sort: BookmarkSort): Flow<List<BookmarkedShow>> =
-        combine(repository.observeBookmarks(), ticker()) { bookmarks, _ -> bookmarks.toBookmarkedShows(sort) }
-            .distinctUntilChanged()
+        combine(repository.observeBookmarks(), observeTitleOverrides(), ticker()) { bookmarks, overrides, _ ->
+            bookmarks.map { it.copy(show = overrides.apply(it.show)) }.toBookmarkedShows(sort)
+        }.distinctUntilChanged()
 
     private fun ticker(): Flow<Unit> = flow {
         while (true) {

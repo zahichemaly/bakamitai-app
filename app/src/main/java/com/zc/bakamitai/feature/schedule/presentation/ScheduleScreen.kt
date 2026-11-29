@@ -56,6 +56,7 @@ import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.ui.theme.BakaMitaiTheme
 import com.zc.bakamitai.common.ui.util.AdaptivePreviews
+import com.zc.bakamitai.common.ui.util.ReportVisibleSlugs
 import com.zc.bakamitai.feature.schedule.presentation.component.daychip.DayChipSkeletonView
 import com.zc.bakamitai.feature.schedule.presentation.component.daychip.DayChipView
 import com.zc.bakamitai.feature.schedule.presentation.component.daychip.model.DayChipUIModel
@@ -226,7 +227,14 @@ private fun ScheduleContent(
         { filter: StatusFilter -> onIntent(ScheduleIntent.FilterSelected(filter)) }
     }
     val onResetClick = remember(onIntent) { { onIntent(ScheduleIntent.ResetFilterClicked) } }
-    ScheduleGrid(layout = layout, gridState = rememberLazyGridState(), modifier = modifier) {
+    val gridState = rememberLazyGridState()
+    val slugsAt = remember(day) { daySlugsAt(day) }
+    ReportVisibleSlugs(
+        state = gridState,
+        slugsAt = slugsAt,
+        onSlugs = { slugs -> onIntent(ScheduleIntent.VisibleSlugsChanged(slugs)) },
+    )
+    ScheduleGrid(layout = layout, gridState = gridState, modifier = modifier) {
         item(key = "header", span = fullLineSpan, contentType = CONTENT_TYPE_HEADER) {
             DayHeaderView(model = day.header, selectedFilter = statusFilter, onFilterClick = onFilterClick)
         }
@@ -239,6 +247,12 @@ private fun ScheduleContent(
             ScheduleCardView(model = card, onClick = { onShowClick(card.slug) })
         }
     }
+}
+
+/** The show at each lazy index of [ScheduleContent]'s grid: the day header, then the empty view or the cards. */
+private fun daySlugsAt(day: ScheduleDayUIModel): (Int) -> List<String> {
+    val firstCard = if (day.empty != null) 2 else 1
+    return { index -> listOfNotNull(day.cards.getOrNull(index - firstCard)?.slug) }
 }
 
 /** The grid behind both the content and its skeleton, so the two line up exactly. */

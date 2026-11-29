@@ -34,4 +34,7 @@ sealed interface BookmarksIntent {
     data class AlertsPermissionResult(val granted: Boolean) : BookmarksIntent
 
     data object SettingsClicked : BookmarksIntent
+
+    /** The shows on screen plus a lookahead, reported by the grid after it settles (docs/9-anilist.md §4.8). */
+    data class VisibleSlugsChanged(val slugs: List<String>) : BookmarksIntent
 }

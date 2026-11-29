@@ -1,8 +1,12 @@
 package com.zc.bakamitai.feature.bookmarks.domain.usecase
 
+import com.zc.bakamitai.common.domain.model.AppSettings
 import com.zc.bakamitai.common.domain.model.DomainError
 import com.zc.bakamitai.common.domain.model.ShowSlug
 import com.zc.bakamitai.common.domain.model.ShowTestData.show
+import com.zc.bakamitai.common.domain.repository.FakeSettingsRepository
+import com.zc.bakamitai.common.domain.repository.FakeShowTitleRepository
+import com.zc.bakamitai.common.domain.usecase.GetTitleOverridesUseCase
 import com.zc.bakamitai.feature.bookmarks.domain.BookmarksTestData.seen
 import com.zc.bakamitai.feature.bookmarks.domain.model.EpisodeAlert
 import com.zc.bakamitai.feature.bookmarks.domain.model.ReleaseCheckOutcome
@@ -19,7 +23,9 @@ class ApplyReleaseCheckUseCaseTest {
 
     private val repository = FakeBookmarkRepository()
     private val notifier = FakeReleaseAlertNotifier()
-    private val useCase = ApplyReleaseCheckUseCase(repository, notifier)
+    private val settings = FakeSettingsRepository()
+    private val titles = FakeShowTitleRepository(mapOf(ShowSlug("frieren") to "Frieren: Beyond Journey's End"))
+    private val useCase = ApplyReleaseCheckUseCase(repository, notifier, GetTitleOverridesUseCase(settings, titles))
 
     private val outcome = ReleaseCheckOutcome(
         updates = listOf(
@@ -39,6 +45,15 @@ class ApplyReleaseCheckUseCaseTest {
 
         assertEquals(listOf(outcome.updates), repository.savedUpdates)
         assertEquals(listOf(outcome.alerts), notifier.posted)
+    }
+
+    @Test
+    fun `with English titles on, an alert carries the English title`() = runTest {
+        settings.settings.value = AppSettings(englishTitles = true)
+
+        useCase(outcome)
+
+        assertEquals("Frieren: Beyond Journey's End", notifier.posted.single().single().show.title)
     }
 
     @Test

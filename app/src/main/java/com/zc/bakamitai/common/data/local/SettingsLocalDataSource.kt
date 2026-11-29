@@ -41,6 +41,10 @@ class SettingsLocalDataSource(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[NEW_EPISODE_ALERTS] = enabled }
     }
 
+    suspend fun setEnglishTitles(enabled: Boolean) {
+        dataStore.edit { it[ENGLISH_TITLES] = enabled }
+    }
+
     private fun Preferences.toAppSettings(): AppSettings {
         val defaults = AppSettings()
         return AppSettings(
@@ -48,6 +52,7 @@ class SettingsLocalDataSource(private val dataStore: DataStore<Preferences>) {
             timeFormat = enumOrNull<TimeFormat>(TIME_FORMAT) ?: defaults.timeFormat,
             themeMode = enumOrNull<ThemeMode>(THEME_MODE) ?: defaults.themeMode,
             newEpisodeAlerts = this[NEW_EPISODE_ALERTS] ?: defaults.newEpisodeAlerts,
+            englishTitles = this[ENGLISH_TITLES] ?: defaults.englishTitles,
         )
     }
 
@@ -56,5 +61,6 @@ class SettingsLocalDataSource(private val dataStore: DataStore<Preferences>) {
         val TIME_FORMAT = stringPreferencesKey("time_format")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val NEW_EPISODE_ALERTS = booleanPreferencesKey("new_episode_alerts")
+        val ENGLISH_TITLES = booleanPreferencesKey("english_titles")
     }
 }

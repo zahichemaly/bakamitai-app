@@ -34,8 +34,15 @@ class SettingsRepositoryImplTest {
         assertEquals(Result.success(Unit), repository.setTimeFormat(TimeFormat.TWENTY_FOUR_HOUR))
         assertEquals(Result.success(Unit), repository.setThemeMode(ThemeMode.LIGHT))
         assertEquals(Result.success(Unit), repository.setNewEpisodeAlerts(false))
+        assertEquals(Result.success(Unit), repository.setEnglishTitles(true))
         assertEquals(
-            AppSettings(WeekStart.SUNDAY, TimeFormat.TWENTY_FOUR_HOUR, ThemeMode.LIGHT, newEpisodeAlerts = false),
+            AppSettings(
+                WeekStart.SUNDAY,
+                TimeFormat.TWENTY_FOUR_HOUR,
+                ThemeMode.LIGHT,
+                newEpisodeAlerts = false,
+                englishTitles = true,
+            ),
             repository.observeSettings().first(),
         )
     }
@@ -48,6 +55,7 @@ class SettingsRepositoryImplTest {
         assertIs<DomainError.Unknown>(repository.setTimeFormat(TimeFormat.TWENTY_FOUR_HOUR).exceptionOrNull())
         assertIs<DomainError.Unknown>(repository.setThemeMode(ThemeMode.DARK).exceptionOrNull())
         assertIs<DomainError.Unknown>(repository.setNewEpisodeAlerts(false).exceptionOrNull())
+        assertIs<DomainError.Unknown>(repository.setEnglishTitles(true).exceptionOrNull())
         assertEquals(AppSettings(), repository.observeSettings().first())
     }
 }

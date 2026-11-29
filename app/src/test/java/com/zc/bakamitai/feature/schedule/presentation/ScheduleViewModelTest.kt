@@ -15,11 +15,15 @@ import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.util.FixedClock
 import com.zc.bakamitai.common.util.MainDispatcherRule
+import com.zc.bakamitai.feature.anilist.domain.TitleOverlayFakes
 import com.zc.bakamitai.feature.schedule.domain.repository.FakeScheduleRepository
 import com.zc.bakamitai.feature.schedule.domain.repository.FakeScheduleRepository.Call
 import com.zc.bakamitai.feature.schedule.domain.usecase.GetWeeklyScheduleUseCase
 import com.zc.bakamitai.feature.schedule.presentation.model.StatusFilter
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -51,11 +55,24 @@ class ScheduleViewModelTest {
 
     private val networkError = ErrorUIModel(UiText.StringResource(StringResource.error_network), isRetryable = true)
 
-    private fun createViewModel() = ScheduleViewModel(
+    /** Keeps the `WhileSubscribed` state collected, so `state.value` follows each intent at once. */
+    private fun TestScope.createViewModel() = ScheduleViewModel(
         getWeeklySchedule = GetWeeklyScheduleUseCase(repository, clock, timeZoneProvider),
         getTodayDate = GetTodayDateUseCase(clock, timeZoneProvider),
         getSettings = GetSettingsUseCase(settings),
-    )
+        observeTitleOverrides = overlay.observeTitleOverrides(),
+        resolveVisibleTitles = overlay.resolveVisibleTitles(),
+    ).also { viewModel ->
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
+    }
+
+    private val overlay by lazy { TitleOverlayFakes(settings = settings) }
+
+    /** The state once the main dispatcher has run what an intent queued (in place in the app: Main.immediate). */
+    private fun TestScope.stateOf(viewModel: ScheduleViewModel): ScheduleState {
+        runCurrent()
+        return viewModel.state.value
+    }
 
     private fun weeklyCalls() = repository.calls.filterIsInstance<Call.Weekly>()
 
@@ -138,19 +155,19 @@ class ScheduleViewModelTest {
         advanceUntilIdle()
 
         viewModel.onIntent(ScheduleIntent.DaySelected(DayOfWeek.FRIDAY))
-        val friday = viewModel.state.value
+        val friday = stateOf(viewModel)
         assertEquals(DayOfWeek.FRIDAY, friday.selectedDay)
         assertEquals(listOf("d", "e"), friday.slugs())
         assertTrue(friday.day?.header?.filters.orEmpty().isEmpty())
         assertTrue(friday.day?.cards.orEmpty().all { it.status == null })
 
         viewModel.onIntent(ScheduleIntent.FilterSelected(StatusFilter.UPCOMING))
-        assertEquals(StatusFilter.UPCOMING, viewModel.state.value.statusFilter)
-        assertEquals(listOf("d", "e"), viewModel.state.value.slugs())
+        assertEquals(StatusFilter.UPCOMING, stateOf(viewModel).statusFilter)
+        assertEquals(listOf("d", "e"), stateOf(viewModel).slugs())
 
         viewModel.onIntent(ScheduleIntent.DaySelected(DayOfWeek.THURSDAY))
-        assertEquals(listOf("c"), viewModel.state.value.slugs())
-        assertEquals(true, viewModel.state.value.day?.cards?.single()?.status?.isUpcoming)
+        assertEquals(listOf("c"), stateOf(viewModel).slugs())
+        assertEquals(true, stateOf(viewModel).day?.cards?.single()?.status?.isUpcoming)
     }
 
     @Test
@@ -160,12 +177,12 @@ class ScheduleViewModelTest {
         advanceUntilIdle()
 
         viewModel.onIntent(ScheduleIntent.FilterSelected(StatusFilter.UPCOMING))
-        val filtered = viewModel.state.value
+        val filtered = stateOf(viewModel)
         assertTrue(filtered.day?.cards.orEmpty().isEmpty())
         assertEquals(true, filtered.day?.empty?.showResetAction)
 
         viewModel.onIntent(ScheduleIntent.ResetFilterClicked)
-        val reset = viewModel.state.value
+        val reset = stateOf(viewModel)
         assertEquals(StatusFilter.ALL, reset.statusFilter)
         assertEquals(listOf("a", "b", "c"), reset.slugs())
         assertNull(reset.day?.empty)
@@ -179,7 +196,7 @@ class ScheduleViewModelTest {
 
         viewModel.onIntent(ScheduleIntent.DaySelected(DayOfWeek.FRIDAY))
 
-        assertEquals(ScheduleState(error = networkError), viewModel.state.value)
+        assertEquals(ScheduleState(error = networkError), stateOf(viewModel))
     }
 
     @Test
@@ -213,7 +230,7 @@ class ScheduleViewModelTest {
         givenAWeek()
         val viewModel = createViewModel()
         advanceUntilIdle()
-        val content = viewModel.state.value
+        val content = stateOf(viewModel)
 
         turbineScope {
             val effects = viewModel.effect.testIn(backgroundScope)
@@ -221,7 +238,7 @@ class ScheduleViewModelTest {
             viewModel.onIntent(ScheduleIntent.Refresh)
             advanceUntilIdle()
 
-            assertEquals(content, viewModel.state.value)
+            assertEquals(content, stateOf(viewModel))
             assertEquals(ScheduleEffect.ShowError(networkError), effects.awaitItem())
             effects.expectNoEvents()
         }
@@ -237,7 +254,7 @@ class ScheduleViewModelTest {
         viewModel.onIntent(ScheduleIntent.ScreenStarted)
         advanceUntilIdle()
         assertEquals(2, repository.calls.size)
-        assertEquals(DayOfWeek.MONDAY, viewModel.state.value.selectedDay)
+        assertEquals(DayOfWeek.MONDAY, stateOf(viewModel).selectedDay)
 
         clock.instant += 1.days
         viewModel.onIntent(ScheduleIntent.ScreenStarted)
@@ -247,7 +264,7 @@ class ScheduleViewModelTest {
             listOf(Call.Weekly(newYork, forceRefresh = false), Call.Weekly(newYork, forceRefresh = false)),
             weeklyCalls(),
         )
-        val reloaded = viewModel.state.value
+        val reloaded = stateOf(viewModel)
         assertEquals(DayOfWeek.FRIDAY, reloaded.selectedDay)
         assertEquals(listOf(DayOfWeek.FRIDAY), reloaded.days.filter { it.isToday }.map { it.dayOfWeek })
         assertNotNull(reloaded.day)
@@ -264,7 +281,7 @@ class ScheduleViewModelTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        val loaded = viewModel.state.value
+        val loaded = stateOf(viewModel)
         assertEquals(DayOfWeek.SUNDAY, loaded.days.first().dayOfWeek)
         assertEquals(DayOfWeek.SATURDAY, loaded.days.last().dayOfWeek)
         assertEquals(DayOfWeek.THURSDAY, loaded.selectedDay)
@@ -282,7 +299,7 @@ class ScheduleViewModelTest {
         advanceUntilIdle()
 
         assertEquals(2, weeklyCalls().size)
-        val reloaded = viewModel.state.value
+        val reloaded = stateOf(viewModel)
         assertEquals(DayOfWeek.SUNDAY, reloaded.days.first().dayOfWeek)
         assertEquals(DayOfWeek.FRIDAY, reloaded.selectedDay)
         assertEquals(listOf("d", "e"), reloaded.slugs())
@@ -323,7 +340,7 @@ class ScheduleViewModelTest {
         advanceUntilIdle()
 
         assertEquals(2, weeklyCalls().size)
-        assertFalse(viewModel.state.value.isRefreshing)
+        assertFalse(stateOf(viewModel).isRefreshing)
     }
 
     @Test

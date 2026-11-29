@@ -1,4 +1,4 @@
-package com.zc.bakamitai.feature.details.presentation.component.synopsiscard
+package com.zc.bakamitai.feature.details.presentation.component.infotab.component.synopsiscard
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState

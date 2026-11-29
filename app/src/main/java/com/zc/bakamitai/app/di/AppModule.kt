@@ -1,6 +1,7 @@
 package com.zc.bakamitai.app.di
 
 import com.zc.bakamitai.common.di.CommonModule
+import com.zc.bakamitai.feature.anilist.di.AniListModule
 import com.zc.bakamitai.feature.bookmarks.di.BookmarksModule
 import com.zc.bakamitai.feature.details.di.DetailsModule
 import com.zc.bakamitai.feature.home.di.HomeModule
@@ -17,6 +18,7 @@ import org.koin.core.annotation.Module
 @Module(
     includes = [
         CommonModule::class,
+        AniListModule::class,
         HomeModule::class,
         ScheduleModule::class,
         ShowsModule::class,

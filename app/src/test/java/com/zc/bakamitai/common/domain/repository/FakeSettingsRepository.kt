@@ -31,6 +31,9 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
     override suspend fun setNewEpisodeAlerts(enabled: Boolean): Result<Unit> =
         write(enabled) { it.copy(newEpisodeAlerts = enabled) }
 
+    override suspend fun setEnglishTitles(enabled: Boolean): Result<Unit> =
+        write(enabled) { it.copy(englishTitles = enabled) }
+
     private fun write(value: Any, transform: (AppSettings) -> AppSettings): Result<Unit> {
         if (failWrites) return Result.failure(DomainError.Unknown(IOException("disk full")))
         writes += value

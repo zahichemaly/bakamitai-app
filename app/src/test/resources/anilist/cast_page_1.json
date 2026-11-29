@@ -1,0 +1,6 @@
+{"data":{"Media":{"characters":{"pageInfo":{"currentPage":1,"hasNextPage":true},"edges":[
+{"role":"MAIN","node":{"id":10,"name":{"full":"Frieren","native":"フリーレン"},"image":{"large":"https://s4.anilist.co/f.jpg"}},"japanese":[{"id":20,"name":{"full":"Atsumi Tanezaki","native":"種﨑敦美"},"image":{"large":"https://s4.anilist.co/a.jpg"}},{"id":21,"name":{"full":"Second Actor","native":null},"image":null}],"english":[]},
+{"role":"MAIN","node":{"id":11,"name":{"full":"Fern","native":"フェルン"},"image":null},"japanese":[{"id":22,"name":{"full":"Kana Ichinose","native":null},"image":null}],"english":[{"id":23,"name":{"full":"Billie Kay","native":null},"image":null}]},
+{"role":"SUPPORTING","node":{"id":10,"name":{"full":"Frieren","native":"フリーレン"},"image":null},"japanese":[],"english":[]},
+{"role":"BACKGROUND","node":{"id":12,"name":{"full":null,"native":null},"image":null},"japanese":[],"english":[]}
+]}}}}

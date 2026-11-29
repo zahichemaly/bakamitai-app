@@ -27,4 +27,7 @@ class SettingsRepositoryImpl(private val localDataSource: SettingsLocalDataSourc
 
     override suspend fun setNewEpisodeAlerts(enabled: Boolean): Result<Unit> =
         safeDataStoreCall { localDataSource.setNewEpisodeAlerts(enabled) }
+
+    override suspend fun setEnglishTitles(enabled: Boolean): Result<Unit> =
+        safeDataStoreCall { localDataSource.setEnglishTitles(enabled) }
 }

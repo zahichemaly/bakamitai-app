@@ -40,6 +40,7 @@ class SettingsLocalDataSourceTest {
         dataSource.setTimeFormat(TimeFormat.TWENTY_FOUR_HOUR)
         dataSource.setThemeMode(ThemeMode.DARK)
         dataSource.setNewEpisodeAlerts(false)
+        dataSource.setEnglishTitles(true)
 
         assertEquals(
             AppSettings(
@@ -47,6 +48,7 @@ class SettingsLocalDataSourceTest {
                 timeFormat = TimeFormat.TWENTY_FOUR_HOUR,
                 themeMode = ThemeMode.DARK,
                 newEpisodeAlerts = false,
+                englishTitles = true,
             ),
             dataSource.settings.first(),
         )

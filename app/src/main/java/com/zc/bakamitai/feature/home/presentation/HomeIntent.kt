@@ -17,4 +17,7 @@ sealed interface HomeIntent {
     data class ShowClicked(val slug: String) : HomeIntent
 
     data object SettingsClicked : HomeIntent
+
+    /** The shows on screen plus a lookahead, reported by the list after it settles (docs/9-anilist.md §4.8). */
+    data class VisibleSlugsChanged(val slugs: List<String>) : HomeIntent
 }

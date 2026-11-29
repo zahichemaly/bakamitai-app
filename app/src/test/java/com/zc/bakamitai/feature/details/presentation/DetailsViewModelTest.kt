@@ -12,6 +12,16 @@ import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.util.FixedClock
 import com.zc.bakamitai.common.util.MainDispatcherRule
+import com.zc.bakamitai.feature.anilist.domain.AniListTestData.media
+import com.zc.bakamitai.feature.anilist.domain.TitleOverlayFakes
+import com.zc.bakamitai.feature.anilist.domain.model.AniListEntry
+import com.zc.bakamitai.feature.anilist.domain.model.AniListId
+import com.zc.bakamitai.feature.anilist.domain.model.AniListMedia
+import com.zc.bakamitai.feature.anilist.domain.usecase.ObserveAniListEntryUseCase
+import com.zc.bakamitai.feature.anilist.domain.usecase.ParseTitleHintsUseCase
+import com.zc.bakamitai.feature.anilist.domain.usecase.RefreshAniListMediaUseCase
+import com.zc.bakamitai.feature.anilist.domain.usecase.ResolveAniListMatchUseCase
+import com.zc.bakamitai.feature.anilist.domain.usecase.ScoreMatchCandidatesUseCase
 import com.zc.bakamitai.feature.bookmarks.domain.model.Bookmark
 import com.zc.bakamitai.feature.bookmarks.domain.repository.FakeBookmarkRepository
 import com.zc.bakamitai.feature.bookmarks.domain.repository.FakeReleaseAlertNotifier
@@ -28,7 +38,10 @@ import com.zc.bakamitai.feature.details.domain.repository.FakeShowDetailsReposit
 import com.zc.bakamitai.feature.details.domain.repository.FakeShowDetailsRepository.OverviewCall
 import com.zc.bakamitai.feature.details.domain.usecase.GetShowEpisodesUseCase
 import com.zc.bakamitai.feature.details.domain.usecase.GetShowOverviewUseCase
+import com.zc.bakamitai.feature.details.presentation.mapper.MediaInfoUIModelMapper
+import com.zc.bakamitai.feature.details.presentation.model.AniListUIState
 import com.zc.bakamitai.feature.details.presentation.model.DetailsHeaderUIModel
+import com.zc.bakamitai.feature.details.presentation.model.DetailsTab
 import com.zc.bakamitai.feature.details.presentation.model.DownloadSource
 import com.zc.bakamitai.feature.details.presentation.model.DownloadsUIState
 import kotlinx.coroutines.CompletableDeferred
@@ -46,6 +59,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class DetailsViewModelTest {
@@ -77,15 +92,137 @@ class DetailsViewModelTest {
 
     private val settings = FakeSettingsRepository()
     private val notifier = FakeReleaseAlertNotifier()
+    private val overlay by lazy { TitleOverlayFakes(settings = settings) }
+    private val aniList get() = overlay.aniList
 
-    private fun createViewModel() = DetailsViewModel(
-        slug = slug,
-        getShowOverview = GetShowOverviewUseCase(repository),
-        getShowEpisodes = GetShowEpisodesUseCase(repository, FixedTimeZoneProvider(newYork)),
-        observeIsBookmarked = ObserveIsBookmarkedUseCase(bookmarks),
-        toggleBookmark = ToggleBookmarkUseCase(bookmarks, FakeReleaseCheckScheduler(), FixedClock(now)),
-        getAlertsStatus = GetReleaseAlertsStatusUseCase(settings, notifier),
-    )
+    private fun createViewModel(): DetailsViewModel {
+        val parse = ParseTitleHintsUseCase()
+        return DetailsViewModel(
+            slug = slug,
+            getShowOverview = GetShowOverviewUseCase(repository),
+            getShowEpisodes = GetShowEpisodesUseCase(repository, FixedTimeZoneProvider(newYork)),
+            observeIsBookmarked = ObserveIsBookmarkedUseCase(bookmarks),
+            toggleBookmark = ToggleBookmarkUseCase(bookmarks, FakeReleaseCheckScheduler(), FixedClock(now)),
+            getAlertsStatus = GetReleaseAlertsStatusUseCase(settings, notifier),
+            observeAniListEntry = ObserveAniListEntryUseCase(aniList),
+            refreshAniListMedia = RefreshAniListMediaUseCase(
+                repository = aniList,
+                resolveMatch = ResolveAniListMatchUseCase(aniList, parse, ScoreMatchCandidatesUseCase(parse)),
+                clock = FixedClock(now),
+            ),
+            observeTitleOverrides = overlay.observeTitleOverrides(),
+            mediaInfoMapper = MediaInfoUIModelMapper(FixedTimeZoneProvider(newYork), FixedClock(now)),
+        )
+    }
+
+    private fun matched(media: AniListMedia = media(id = 154587, fetchedAt = now)) {
+        aniList.entries.value = mapOf(ShowSlug(slug) to AniListEntry.Matched(media))
+    }
+
+    @Test
+    fun `the tabs start on Info and follow the selection`() = runTest {
+        val viewModel = loadedViewModel()
+        assertEquals(DetailsTab.INFO, viewModel.state.value.selectedTab)
+
+        viewModel.onIntent(DetailsIntent.TabSelected(DetailsTab.CAST))
+        runCurrent()
+
+        assertEquals(DetailsTab.CAST, viewModel.state.value.selectedTab)
+    }
+
+    @Test
+    fun `with nothing cached, the page load searches AniList and a miss shows no match`() = runTest {
+        val viewModel = loadedViewModel()
+
+        assertEquals(listOf("Sora wa Akai Kawa no Hotori"), aniList.searches.take(1))
+        assertEquals(AniListUIState.Loading, viewModel.state.value.aniList)
+
+        aniList.entries.value = mapOf(ShowSlug(slug) to AniListEntry.NoMatch(now, now))
+        runCurrent()
+        assertEquals(AniListUIState.NoMatch, viewModel.state.value.aniList)
+    }
+
+    @Test
+    fun `a cached show maps to the Info and Cast content, and a fresh cache sends nothing`() = runTest {
+        matched()
+        val viewModel = loadedViewModel()
+
+        val content = assertIs<AniListUIState.Content>(viewModel.state.value.aniList)
+        assertEquals(UiText.StringValue("The party defeated the Demon King."), content.info.synopsis)
+        assertEquals("https://anilist.co/anime/154587", content.info.siteUrl)
+        assertFalse(content.cast.hasMoreCharacters)
+        assertTrue(aniList.searches.isEmpty())
+        assertTrue(aniList.refreshed.isEmpty())
+    }
+
+    @Test
+    fun `a failure with nothing cached is the tabs' error, and Retry fetches again`() = runTest {
+        aniList.entries.value = mapOf(ShowSlug(slug) to AniListEntry.Pending(AniListId(7)))
+        aniList.failNetwork = true
+        val viewModel = loadedViewModel()
+
+        val error = assertIs<AniListUIState.Error>(viewModel.state.value.aniList)
+        assertEquals(UiText.StringResource(StringResource.details_info_error_network), error.error.message)
+
+        aniList.failNetwork = false
+        viewModel.onIntent(DetailsIntent.RetryAniList)
+        advanceUntilIdle()
+
+        assertEquals(AniListUIState.Loading, viewModel.state.value.aniList)
+        assertEquals(2, aniList.refreshed.size)
+    }
+
+    @Test
+    fun `a failed refresh over cached data keeps it and shows a snackbar`() = runTest {
+        matched(media(id = 154587, fetchedAt = now - 8.days))
+        aniList.failNetwork = true
+        repository.overviewResult = Result.success(page)
+        repository.episodesResult = Result.success(loadedEpisodes)
+        val viewModel = subscribed(createViewModel())
+
+        viewModel.effect.test {
+            advanceUntilIdle()
+            assertIs<DetailsEffect.ShowError>(awaitItem())
+        }
+        assertIs<AniListUIState.Content>(viewModel.state.value.aniList)
+    }
+
+    @Test
+    fun `pull-to-refresh forces the AniList refresh`() = runTest {
+        // Fresh for a normal open, but older than the one-minute cooldown of a forced refresh.
+        matched(media(id = 154587, fetchedAt = now - 2.minutes))
+        val viewModel = loadedViewModel()
+
+        viewModel.onIntent(DetailsIntent.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(listOf(ShowSlug(slug) to AniListId(154587)), aniList.refreshed)
+    }
+
+    @Test
+    fun `the title follows English titles`() = runTest {
+        overlay.titles.titles.value = mapOf(ShowSlug(slug) to "The Riverside")
+        val viewModel = loadedViewModel()
+        assertEquals(UiText.StringValue("Sora wa Akai Kawa no Hotori"), viewModel.state.value.header?.title)
+
+        overlay.setEnglishTitles(true)
+        runCurrent()
+
+        assertEquals(UiText.StringValue("The Riverside"), viewModel.state.value.header?.title)
+    }
+
+    @Test
+    fun `See all opens the Cast screen and Open on AniList the show's page`() = runTest {
+        matched()
+        val viewModel = loadedViewModel()
+
+        viewModel.effect.test {
+            viewModel.onIntent(DetailsIntent.SeeAllCastClicked)
+            assertEquals(DetailsEffect.OpenCast(slug), awaitItem())
+            viewModel.onIntent(DetailsIntent.OpenAniListClicked)
+            assertEquals(DetailsEffect.OpenWebLink("https://anilist.co/anime/154587"), awaitItem())
+        }
+    }
 
     /** Keeps the `WhileSubscribed` state collected, so `state.value` follows every update. */
     private fun TestScope.subscribed(viewModel: DetailsViewModel): DetailsViewModel = viewModel.also {

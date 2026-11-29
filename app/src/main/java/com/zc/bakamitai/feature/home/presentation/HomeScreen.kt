@@ -14,8 +14,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -51,6 +53,7 @@ import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.ui.theme.BakaMitaiTheme
 import com.zc.bakamitai.common.ui.util.AdaptivePreviews
+import com.zc.bakamitai.common.ui.util.ReportVisibleSlugs
 import com.zc.bakamitai.feature.home.presentation.component.releaserow.ReleaseRowSkeletonView
 import com.zc.bakamitai.feature.home.presentation.component.releaserow.ReleaseRowView
 import com.zc.bakamitai.feature.home.presentation.component.releaserow.model.ReleaseRowUIModel
@@ -76,6 +79,10 @@ private const val CONTENT_TYPE_EMPTY = "empty"
 private const val CONTENT_TYPE_RELEASE = "release"
 private const val UPCOMING_SKELETON_COUNT = 3
 private const val LATEST_SKELETON_ROWS = 3
+
+/** [HomeContent]'s grid: summary, Upcoming header, carousel (or its empty text), Latest header, then the rows. */
+private const val CAROUSEL_INDEX = 2
+private const val FIRST_RELEASE_INDEX = 4
 
 private val fullLineSpan: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
@@ -153,7 +160,14 @@ private fun HomeContent(state: HomeState, onIntent: (HomeIntent) -> Unit, modifi
     val layout = HomeLayout(currentWindowAdaptiveInfo().windowSizeClass)
     val spacing = BakaMitaiTheme.spacing
     val onShowClick = remember(onIntent) { { slug: String -> onIntent(HomeIntent.ShowClicked(slug)) } }
-    HomeGrid(layout = layout, modifier = modifier) {
+    val gridState = rememberLazyGridState()
+    val slugsAt = remember(state.upcoming, state.latest) { homeSlugsAt(state) }
+    ReportVisibleSlugs(
+        state = gridState,
+        slugsAt = slugsAt,
+        onSlugs = { slugs -> onIntent(HomeIntent.VisibleSlugsChanged(slugs)) },
+    )
+    HomeGrid(layout = layout, gridState = gridState, modifier = modifier) {
         state.summary?.let { summary ->
             item(key = "summary", span = fullLineSpan, contentType = CONTENT_TYPE_SUMMARY) {
                 TodaySummaryView(model = summary)
@@ -180,11 +194,24 @@ private fun HomeContent(state: HomeState, onIntent: (HomeIntent) -> Unit, modifi
     }
 }
 
+/**
+ * The shows at each lazy index of [HomeContent]'s grid, for the English titles pass: the summary, the two headers
+ * and the empty texts have none, the carousel has every upcoming show, and each release row its show.
+ */
+private fun homeSlugsAt(state: HomeState): (Int) -> List<String> = { index ->
+    when {
+        index == CAROUSEL_INDEX -> state.upcoming.map { it.slug }
+        index >= FIRST_RELEASE_INDEX -> listOfNotNull(state.latest.getOrNull(index - FIRST_RELEASE_INDEX)?.slug)
+        else -> emptyList()
+    }
+}
+
 /** The grid behind both the content and its skeleton, so the two line up exactly. */
 @Composable
 private fun HomeGrid(
     layout: HomeLayout,
     modifier: Modifier = Modifier,
+    gridState: LazyGridState = rememberLazyGridState(),
     userScrollEnabled: Boolean = true,
     content: LazyGridScope.() -> Unit,
 ) {
@@ -192,6 +219,7 @@ private fun HomeGrid(
     LazyVerticalGrid(
         columns = GridCells.Fixed(layout.latestColumns),
         modifier = modifier.fillMaxSize(),
+        state = gridState,
         contentPadding = PaddingValues(horizontal = layout.margin, vertical = spacing.sm),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
         horizontalArrangement = Arrangement.spacedBy(spacing.gutter),

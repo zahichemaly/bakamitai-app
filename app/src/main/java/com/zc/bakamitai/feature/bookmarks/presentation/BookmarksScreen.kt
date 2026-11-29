@@ -47,6 +47,7 @@ import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.ui.theme.BakaMitaiTheme
 import com.zc.bakamitai.common.ui.util.AdaptivePreviews
+import com.zc.bakamitai.common.ui.util.ReportVisibleSlugs
 import com.zc.bakamitai.feature.bookmarks.domain.model.ReleaseAlertsStatus
 import com.zc.bakamitai.feature.bookmarks.presentation.component.bookmarkcard.BookmarkCardSkeletonView
 import com.zc.bakamitai.feature.bookmarks.presentation.component.bookmarkcard.BookmarkCardView
@@ -69,6 +70,10 @@ private const val CONTENT_TYPE_EMPTY = "empty"
 private const val CONTENT_TYPE_CARD = "card"
 
 private val fullLineSpan: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+
+/** The show at each lazy index of the grid: the header (or the empty view) has none, then one per card. */
+private fun cardSlugsAt(state: BookmarksState): (Int) -> List<String> =
+    { index -> listOfNotNull(state.cards.getOrNull(index - 1)?.slug) }
 
 /**
  * Bookmarks: the sort chips and the counter row, then the saved shows' poster grid, or the empty state. Pull to
@@ -158,6 +163,12 @@ private fun BookmarksContent(
     }
     val onAlertsClick = remember(onIntent) { { onIntent(BookmarksIntent.AlertsChipClicked) } }
     val onDiscoverClick = remember(onIntent) { { onIntent(BookmarksIntent.DiscoverShowsClicked) } }
+    val slugsAt = remember(state.cards) { cardSlugsAt(state) }
+    ReportVisibleSlugs(
+        state = gridState,
+        slugsAt = slugsAt,
+        onSlugs = { slugs -> onIntent(BookmarksIntent.VisibleSlugsChanged(slugs)) },
+    )
     BookmarksGrid(layout = layout, gridState = gridState, modifier = modifier) {
         if (state.isEmpty) {
             item(key = "empty", span = fullLineSpan, contentType = CONTENT_TYPE_EMPTY) {

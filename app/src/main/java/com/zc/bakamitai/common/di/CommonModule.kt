@@ -15,6 +15,7 @@ import org.koin.core.annotation.ComponentScan
 import org.koin.core.annotation.Module
 import org.koin.core.annotation.Single
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 /** The settings DataStore's file: `files/datastore/settings.preferences_pb`. Never rename it. */
 private const val SETTINGS_DATA_STORE = "settings"
@@ -40,6 +41,10 @@ class CommonModule {
     /** The current instant for "today" and time conversions; tests inject a fixed clock instead. */
     @Single
     fun clock(): Clock = Clock.System
+
+    /** The monotonic time source of the AniList rate limiter; tests inject a `TestTimeSource`. */
+    @Single
+    fun timeSource(): TimeSource = TimeSource.Monotonic
 
     /** The one Preferences DataStore: the settings, and Bookmarks' sort (docs/6-settings.md §4.3). */
     @Single

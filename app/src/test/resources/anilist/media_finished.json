@@ -1,0 +1,12 @@
+{"data":{"Media":{
+"id":154587,"siteUrl":"https://anilist.co/anime/154587",
+"title":{"romaji":"Sousou no Frieren","english":"Frieren: Beyond Journey's End","native":"葬送のフリーレン"},
+"description":"The party defeated the Demon King.",
+"format":"TV","status":"FINISHED","episodes":28,"season":"FALL","seasonYear":2023,
+"startDate":{"year":2023,"month":9,"day":29},"endDate":{"year":2024,"month":3,"day":22},
+"averageScore":91,"genres":["Adventure","Drama","Fantasy"],
+"studios":{"nodes":[{"id":569,"name":"MADHOUSE"}]},
+"nextAiringEpisode":null,
+"staff":{"edges":[]},
+"characters":{"pageInfo":{"currentPage":1,"hasNextPage":false},"edges":[]}
+}}}

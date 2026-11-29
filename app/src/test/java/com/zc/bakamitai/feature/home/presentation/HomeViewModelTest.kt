@@ -3,6 +3,7 @@ package com.zc.bakamitai.feature.home.presentation
 import app.cash.turbine.test
 import app.cash.turbine.turbineScope
 import com.zc.bakamitai.common.domain.model.DomainError
+import com.zc.bakamitai.common.domain.model.ShowSlug
 import com.zc.bakamitai.common.domain.model.ShowTestData.scheduled
 import com.zc.bakamitai.common.domain.usecase.GetTodayDateUseCase
 import com.zc.bakamitai.common.domain.util.FixedTimeZoneProvider
@@ -12,6 +13,7 @@ import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.util.FixedClock
 import com.zc.bakamitai.common.util.MainDispatcherRule
+import com.zc.bakamitai.feature.anilist.domain.TitleOverlayFakes
 import com.zc.bakamitai.feature.home.domain.HomeTestData.release
 import com.zc.bakamitai.feature.home.domain.repository.FakeBroadcastRepository
 import com.zc.bakamitai.feature.home.domain.repository.FakeBroadcastRepository.Call
@@ -39,6 +41,7 @@ class HomeViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeBroadcastRepository()
+    private val overlay = TitleOverlayFakes()
 
     /** 15:30 in New York on Wed 18 Nov 2026. */
     private val clock = FixedClock(Instant.parse("2026-11-18T20:30:00Z"))
@@ -52,6 +55,8 @@ class HomeViewModelTest {
             timeZoneProvider = timeZoneProvider,
         ),
         getTodayDate = GetTodayDateUseCase(clock, timeZoneProvider),
+        observeTitleOverrides = overlay.observeTitleOverrides(),
+        resolveVisibleTitles = overlay.resolveVisibleTitles(),
     )
 
     private val networkError = ErrorUIModel(UiText.StringResource(StringResource.error_network), isRetryable = true)
@@ -90,6 +95,44 @@ class HomeViewModelTest {
             assertEquals(listOf("kikansha"), loaded.latest.map { it.slug })
             assertEquals(UiText.TimeValue(LocalTime(11, 17)), loaded.latest.single().timeLabel)
         }
+    }
+
+    @Test
+    fun `English titles replace the SubsPlease ones while the setting is on, and follow the cache`() = runTest {
+        givenTodayHasOneOfEach()
+        overlay.titles.titles.value = mapOf(ShowSlug("later") to "Later (English)")
+        val viewModel = createViewModel()
+
+        viewModel.state.test {
+            skipItems(1)
+            assertEquals(UiText.StringValue("later"), awaitItem().upcoming.single().title)
+
+            overlay.setEnglishTitles(true)
+            assertEquals(UiText.StringValue("Later (English)"), awaitItem().upcoming.single().title)
+
+            overlay.titles.titles.value = mapOf(ShowSlug("kikansha") to "Returner")
+            val retitled = awaitItem()
+            assertEquals(UiText.StringValue("later"), retitled.upcoming.single().title)
+            assertEquals(UiText.StringValue("Returner"), retitled.latest.single().title)
+
+            overlay.setEnglishTitles(false)
+            assertEquals(UiText.StringValue("kikansha"), awaitItem().latest.single().title)
+        }
+    }
+
+    @Test
+    fun `the visible shows are resolved in one batch only while English titles is on`() = runTest {
+        givenTodayHasOneOfEach()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onIntent(HomeIntent.VisibleSlugsChanged(listOf("later", "kikansha", "unknown")))
+        advanceUntilIdle()
+        assertTrue(overlay.aniList.batches.isEmpty())
+
+        overlay.setEnglishTitles(true)
+        advanceUntilIdle()
+        assertEquals(listOf(listOf("later", "kikansha")), overlay.aniList.batches)
     }
 
     @Test
