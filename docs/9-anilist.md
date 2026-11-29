@@ -1,6 +1,6 @@
 # 9. AniList enrichment
 
-> **Status:** Blocked — Gradle cannot run in the sandbox (no network), so nothing is built or tested; Phase 1 and the Settings switch are written, the rest of Phase 2 is not started (see §11) · **Design:** none (planned from the owner's requirements, 2026-11-28; no Figma or Sketch link) · **Planned:** 2026-11-28
+> **Status:** Built — every step done and verified except on a device (the instrumented tests compile but weren't run; see §11) · **Design:** none (planned from the owner's requirements, 2026-11-28; no Figma or Sketch link) · **Planned:** 2026-11-28
 > **Spec:** [context.md §3.5](context.md#35-details), [§3.6](context.md#36-settings), [§5](context.md#5-local-persistence) · **API:** [anilist-api.md](anilist-api.md) (new; **unverified**, the sandbox could not reach anilist.co), [api.md §7](api.md#7-client-guidelines)
 > **Depends on:** [4-details.md](4-details.md), [5-bookmarks.md](5-bookmarks.md), [6-settings.md](6-settings.md), [7-backup.md](7-backup.md); touches [1-home.md](1-home.md), [2-schedule.md](2-schedule.md), [3-shows.md](3-shows.md)
 
@@ -168,7 +168,7 @@ Pure domain code, unit tested with a table of titles.
 
 - **Serialized:** one `Mutex`; `run(priority, block)` holds it for the request, so requests never overlap and wait in order.
 - **Priority:** `HIGH` (Details, Cast: a user is waiting) and `LOW` (the list pass). A `LOW` call yields (re-checks every 100 ms) while a `HIGH` call is waiting, so opening Details never queues behind list batches, and a `LOW` call that finds `blockedUntil` in the future fails fast (the list pass retries on a later scroll).
-- **Pacing:** a token bucket of `BUCKET_CAPACITY = 2` tokens, one refilled every `REFILL_INTERVAL = 2 s` (30 per minute, the degraded limit), on an injected `kotlin.time.TimeSource` and `delay` (tests use `TestTimeSource` and virtual time). A first open (2 requests) does not wait.
+- **Pacing (changed after the live check, §11):** AniList counts points, one per top-level field, so `run(priority, cost, block)` charges a batch its title count. The limiter keeps the points spent in a sliding 60 s window under `POINTS_PER_WINDOW = 30`, lowers its count to the server's `X-RateLimit-Remaining`, and makes `LOW` calls leave `LOW_RESERVE = 4` points (a first Details open costs 2). A `HIGH` call waits for points at most `INLINE_WAIT`, else fails with `RateLimited`; a `LOW` call waits outside the lock. Time is an injected `kotlin.time.TimeSource` (tests use virtual time).
 - **429 / `X-RateLimit-Remaining: 0`:** read `Retry-After` (seconds, default 60). Set `blockedUntil = now + max(retryAfter, backoff)`, where `backoff` doubles per consecutive 429 from 5 s up to 60 s and resets on a success. If the wait is `<= INLINE_WAIT = 5 s`, wait it out and retry **once**; otherwise throw `DomainError.RateLimited` immediately. While `blockedUntil` is in the future, every call fails fast with `RateLimited` (no queueing, no wasted request); Details then shows the cache or its Retry.
 - **Other failures:** no automatic retry (5xx, timeouts, network): the user's Retry is the retry.
 - **Cancellation:** a cancelled caller releases the mutex. Writing a received response to Room runs in `withContext(NonCancellable)`, so leaving Details (or scrolling away from a list window, which cancels the pass) right after the response arrives doesn't waste the request.
@@ -514,6 +514,20 @@ Each step builds and passes the existing tests. **Done when** is the check.
 | Q15 | Should "Open on AniList" exist at all? | Yes: it is free (`siteUrl`) and satisfies the credit; drop it if the owner prefers. |
 
 ## 11. Implementation notes
+
+### Second pass (2026-11-29, on a networked machine)
+
+Steps 1 to 21 are done except two device checks: no emulator or device was connected, so the instrumented tests (`AniListDaoTest`, the updated `ReleaseCheckWorkerTest`) compile but were not run, and nothing was checked on screen. Gates: `assembleDevelopmentDebug`, `assembleProductionRelease`, `testDevelopmentDebugUnitTest` (781 tests) and `detekt` (zero findings) pass; the Compose report lists every new Screen and View as `restartable skippable` with no unstable parameter.
+
+- **Step 1, verified live** ([anilist-api.md](anilist-api.md)): every query is accepted, 25 characters with both voice-actor lists and 10 aliases included (Q2, Q16: no complexity error). The limit is 30 a minute and **each alias costs a point**, so the token bucket of §4.4 was replaced by a points window (a batch of 10 would have used a third of the minute as "one request"). Trimmed real responses are the `*_live.json` fixtures; `LiveCaptureTest` maps them, and the matcher picks Re:Zero seasons 1, 3 and 4 from the real franchise list.
+- The fallback search (Q9) is scored on the fallback title itself; scored on the full title it could never pass.
+- `AniListDao` is split into `AniListMatchDao` and `AniListMediaDao` (Detekt's function limit); `saveMedia` still writes the match row in its transaction. The schema is unchanged (version 1, committed).
+- **Title overlay:** the list ViewModels keep SubsPlease's titles in their own state and lay the overrides over the UI models last (`withTitles`, one mapper per screen, `common/ui/mapper/TitleUIModelMapper.kt`), instead of re-mapping domain data. All Shows re-filters with the English titles while a query is typed; Bookmarks sorts in `ObserveBookmarksUseCase`; alerts read `GetTitleOverridesUseCase` in `ApplyReleaseCheckUseCase`.
+- **Scroll hook:** `ReportVisibleSlugs` takes `slugsAt: (Int) -> List<String>`, so Home's carousel item reports all its shows; a new list lambda re-reports the window.
+- **Details:** the Info and Cast & Staff tabs are components (`InfoTabView`, `CastTabView`) that own their sub-components, so the Screen file stays under Detekt's limits; each tab is one lazy item (the Episodes tab keeps its rows lazy). Tabs switch without `AnimatedContent`. AniList failures use their own messages (`toAniListErrorUIModel`: the shared ones name SubsPlease). "Open on AniList" reuses `DetailsEffect.OpenWebLink`. A failed refresh reads the cache itself to choose snackbar or error view.
+- **Cast screen:** one `LazyVerticalGrid(GridCells.Adaptive(360.dp))` for every width; the title is AniList's (English while the switch is on, else romaji), since the Cast screen has only the slug.
+
+### First pass (sandbox, no network)
 
 No step is ticked: every **Done when** needs a Gradle run (unit tests, Detekt, build) or a device, and none was possible. Gradle cannot resolve AGP or the kotlin-dsl plugin (Google Maven is blocked by the proxy with 403, there is no Android SDK), and anilist.co and subsplease.org are unreachable.
 

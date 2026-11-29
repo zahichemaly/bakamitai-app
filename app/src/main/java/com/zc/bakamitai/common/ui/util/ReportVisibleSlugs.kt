@@ -1,5 +1,6 @@
 package com.zc.bakamitai.common.ui.util
 
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -69,7 +70,7 @@ fun ReportVisibleSlugs(state: LazyGridState, slugsAt: (Int) -> List<String>, onS
 @OptIn(FlowPreview::class)
 @Composable
 private fun ReportWindow(
-    key: Any,
+    key: ScrollableState,
     window: () -> IntRange,
     slugsAt: (Int) -> List<String>,
     onSlugs: (List<String>) -> Unit,
