@@ -125,6 +125,7 @@ class DetailsViewModelTest {
         assertEquals(DetailsTab.INFO, viewModel.state.value.selectedTab)
 
         viewModel.onIntent(DetailsIntent.TabSelected(DetailsTab.CAST))
+        runCurrent()
 
         assertEquals(DetailsTab.CAST, viewModel.state.value.selectedTab)
     }
@@ -137,6 +138,7 @@ class DetailsViewModelTest {
         assertEquals(AniListUIState.Loading, viewModel.state.value.aniList)
 
         aniList.entries.value = mapOf(ShowSlug(slug) to AniListEntry.NoMatch(now, now))
+        runCurrent()
         assertEquals(AniListUIState.NoMatch, viewModel.state.value.aniList)
     }
 
@@ -204,6 +206,7 @@ class DetailsViewModelTest {
         assertEquals(UiText.StringValue("Sora wa Akai Kawa no Hotori"), viewModel.state.value.header?.title)
 
         overlay.setEnglishTitles(true)
+        runCurrent()
 
         assertEquals(UiText.StringValue("The Riverside"), viewModel.state.value.header?.title)
     }

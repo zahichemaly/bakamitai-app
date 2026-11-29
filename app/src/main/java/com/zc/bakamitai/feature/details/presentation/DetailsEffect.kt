@@ -13,7 +13,7 @@ sealed interface DetailsEffect {
     /** A `magnet:` URI or a `.torrent` URL, for a torrent client. Without one: "No torrent app found". */
     data class OpenTorrentLink(val url: String) : DetailsEffect
 
-    /** The XDCC search page, the show's page or its AniList page. Without an app for it: "No app can open this link". */
+    /** The XDCC search page, the show's page or its AniList page. Without an app: "No app can open this link". */
     data class OpenWebLink(val url: String) : DetailsEffect
 
     /** The share sheet, with [text] (the title and the page URL) and [title]. */

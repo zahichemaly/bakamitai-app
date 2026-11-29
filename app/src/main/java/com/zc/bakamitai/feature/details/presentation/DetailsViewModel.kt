@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -58,7 +59,7 @@ class DetailsViewModel(
     observeIsBookmarked: ObserveIsBookmarkedUseCase,
     private val toggleBookmark: ToggleBookmarkUseCase,
     private val getAlertsStatus: GetReleaseAlertsStatusUseCase,
-    observeAniListEntry: ObserveAniListEntryUseCase,
+    private val observeAniListEntry: ObserveAniListEntryUseCase,
     private val refreshAniListMedia: RefreshAniListMediaUseCase,
     observeTitleOverrides: ObserveTitleOverridesUseCase,
     private val mediaInfoMapper: MediaInfoUIModelMapper,
@@ -147,6 +148,17 @@ class DetailsViewModel(
                 },
             )
 
+            is DetailsIntent.TabSelected,
+            DetailsIntent.RetryAniList,
+            DetailsIntent.SeeAllCastClicked,
+            DetailsIntent.OpenAniListClicked,
+            -> onAniListIntent(intent)
+        }
+    }
+
+    /** The tabs and AniList's actions. */
+    private fun onAniListIntent(intent: DetailsIntent) {
+        when (intent) {
             is DetailsIntent.TabSelected -> _state.update { it.copy(selectedTab = intent.tab) }
 
             DetailsIntent.RetryAniList -> refreshAniList(forceRefresh = false)
@@ -157,6 +169,8 @@ class DetailsViewModel(
                 val url = (entry.value as? AniListEntry.Matched)?.media?.siteUrl
                 if (url != null) sendEffect(DetailsEffect.OpenWebLink(url))
             }
+
+            else -> Unit
         }
     }
 
@@ -199,7 +213,8 @@ class DetailsViewModel(
         aniListJob = viewModelScope.launch {
             refreshAniListMedia(showSlug, loaded.show.title, forceRefresh).onFailure { error ->
                 val errorModel = error.toAniListErrorUIModel()
-                when (entry.value) {
+                // The cache itself, not [entry]: that one may not have caught up yet when the screen just opened.
+                when (observeAniListEntry(showSlug).first()) {
                     is AniListEntry.Matched, is AniListEntry.NoMatch -> _effect.send(
                         DetailsEffect.ShowError(errorModel),
                     )

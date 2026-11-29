@@ -20,7 +20,7 @@ import com.zc.bakamitai.feature.details.presentation.model.DetailsTab
  * loads too. Material announces the selected tab.
  */
 @Composable
-fun DetailsTabsView(selected: DetailsTab, onTabSelected: (DetailsTab) -> Unit, modifier: Modifier = Modifier) {
+fun DetailsTabsView(selected: DetailsTab, onTabSelect: (DetailsTab) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val description = UiText.StringResource(StringResource.cd_details_tabs).asString()
     PrimaryTabRow(
@@ -32,7 +32,7 @@ fun DetailsTabsView(selected: DetailsTab, onTabSelected: (DetailsTab) -> Unit, m
         DetailsTab.entries.forEach { tab ->
             Tab(
                 selected = tab == selected,
-                onClick = { onTabSelected(tab) },
+                onClick = { onTabSelect(tab) },
                 text = { Text(text = tab.toLabel().asString(), style = MaterialTheme.typography.labelLarge) },
                 selectedContentColor = colors.primary,
                 unselectedContentColor = colors.onSurfaceVariant,
@@ -54,7 +54,7 @@ private fun DetailsTab.toLabel(): UiText = UiText.StringResource(
 private fun DetailsTabsViewPreview() {
     BakaMitaiTheme {
         Surface {
-            DetailsTabsView(selected = DetailsTab.CAST, onTabSelected = {})
+            DetailsTabsView(selected = DetailsTab.CAST, onTabSelect = {})
         }
     }
 }

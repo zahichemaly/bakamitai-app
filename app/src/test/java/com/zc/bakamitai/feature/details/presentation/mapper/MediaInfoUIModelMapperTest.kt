@@ -11,7 +11,7 @@ import com.zc.bakamitai.feature.anilist.domain.model.MediaSeason
 import com.zc.bakamitai.feature.anilist.domain.model.MediaStatus
 import com.zc.bakamitai.feature.anilist.domain.model.NextAiringEpisode
 import com.zc.bakamitai.feature.anilist.domain.model.PartialDate
-import com.zc.bakamitai.feature.details.presentation.component.mediainfocard.model.FactStyle
+import com.zc.bakamitai.feature.details.presentation.component.infotab.component.mediainfocard.model.FactStyle
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test

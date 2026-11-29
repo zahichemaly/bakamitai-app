@@ -49,9 +49,9 @@ import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.ui.theme.BakaMitaiTheme
 import com.zc.bakamitai.common.ui.util.AdaptivePreviews
-import com.zc.bakamitai.feature.details.presentation.component.characterrow.CharacterRowSkeletonView
-import com.zc.bakamitai.feature.details.presentation.component.characterrow.CharacterRowView
-import com.zc.bakamitai.feature.details.presentation.component.characterrow.model.CharacterUIModel
+import com.zc.bakamitai.feature.details.presentation.component.casttab.component.characterrow.CharacterRowSkeletonView
+import com.zc.bakamitai.feature.details.presentation.component.casttab.component.characterrow.CharacterRowView
+import com.zc.bakamitai.feature.details.presentation.component.casttab.component.characterrow.model.CharacterUIModel
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter

@@ -8,10 +8,10 @@ import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.feature.anilist.domain.model.AniListMedia
 import com.zc.bakamitai.feature.anilist.domain.model.MediaStatus
 import com.zc.bakamitai.feature.anilist.domain.model.NextAiringEpisode
-import com.zc.bakamitai.feature.details.presentation.component.mediainfocard.model.FactStyle
-import com.zc.bakamitai.feature.details.presentation.component.mediainfocard.model.FactUIModel
-import com.zc.bakamitai.feature.details.presentation.component.nextepisoderow.model.NextEpisodeUIModel
-import com.zc.bakamitai.feature.details.presentation.component.titlescard.model.TitleLineUIModel
+import com.zc.bakamitai.feature.details.presentation.component.infotab.component.mediainfocard.model.FactStyle
+import com.zc.bakamitai.feature.details.presentation.component.infotab.component.mediainfocard.model.FactUIModel
+import com.zc.bakamitai.feature.details.presentation.component.infotab.component.nextepisoderow.model.NextEpisodeUIModel
+import com.zc.bakamitai.feature.details.presentation.component.infotab.component.titlescard.model.TitleLineUIModel
 import com.zc.bakamitai.feature.details.presentation.model.MediaInfoUIModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList

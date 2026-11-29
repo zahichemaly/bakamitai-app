@@ -3,7 +3,7 @@ package com.zc.bakamitai.feature.details.cast.presentation
 import androidx.compose.runtime.Immutable
 import com.zc.bakamitai.common.ui.component.error.model.ErrorUIModel
 import com.zc.bakamitai.common.ui.text.UiText
-import com.zc.bakamitai.feature.details.presentation.component.characterrow.model.CharacterUIModel
+import com.zc.bakamitai.feature.details.presentation.component.casttab.component.characterrow.model.CharacterUIModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 

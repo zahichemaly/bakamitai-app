@@ -1,8 +1,8 @@
 package com.zc.bakamitai.feature.details.presentation.model
 
 import androidx.compose.runtime.Immutable
-import com.zc.bakamitai.feature.details.presentation.component.characterrow.model.CharacterUIModel
-import com.zc.bakamitai.feature.details.presentation.component.staffrow.model.StaffUIModel
+import com.zc.bakamitai.feature.details.presentation.component.casttab.component.characterrow.model.CharacterUIModel
+import com.zc.bakamitai.feature.details.presentation.component.casttab.component.staffrow.model.StaffUIModel
 import kotlinx.collections.immutable.ImmutableList
 
 /**

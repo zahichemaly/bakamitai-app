@@ -2,9 +2,9 @@ package com.zc.bakamitai.feature.details.presentation.model
 
 import androidx.compose.runtime.Immutable
 import com.zc.bakamitai.common.ui.text.UiText
-import com.zc.bakamitai.feature.details.presentation.component.mediainfocard.model.FactUIModel
-import com.zc.bakamitai.feature.details.presentation.component.nextepisoderow.model.NextEpisodeUIModel
-import com.zc.bakamitai.feature.details.presentation.component.titlescard.model.TitleLineUIModel
+import com.zc.bakamitai.feature.details.presentation.component.infotab.component.mediainfocard.model.FactUIModel
+import com.zc.bakamitai.feature.details.presentation.component.infotab.component.nextepisoderow.model.NextEpisodeUIModel
+import com.zc.bakamitai.feature.details.presentation.component.infotab.component.titlescard.model.TitleLineUIModel
 import kotlinx.collections.immutable.ImmutableList
 
 /**

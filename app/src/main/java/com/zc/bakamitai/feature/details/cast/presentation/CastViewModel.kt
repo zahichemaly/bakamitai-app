@@ -9,7 +9,7 @@ import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.feature.anilist.domain.model.AniListEntry
 import com.zc.bakamitai.feature.anilist.domain.usecase.GetCastPageUseCase
 import com.zc.bakamitai.feature.anilist.domain.usecase.ObserveAniListEntryUseCase
-import com.zc.bakamitai.feature.details.presentation.component.characterrow.mapper.toUIModel
+import com.zc.bakamitai.feature.details.presentation.component.casttab.component.characterrow.mapper.toUIModel
 import com.zc.bakamitai.feature.details.presentation.mapper.toAniListErrorUIModel
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job

@@ -18,8 +18,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,10 +56,7 @@ import com.zc.bakamitai.common.ui.text.UiText
 import com.zc.bakamitai.common.ui.theme.BakaMitaiTheme
 import com.zc.bakamitai.common.ui.util.AdaptivePreviews
 import com.zc.bakamitai.common.ui.util.centeredContentPadding
-import com.zc.bakamitai.feature.details.presentation.component.anilistattribution.AniListAttributionView
-import com.zc.bakamitai.feature.details.presentation.component.castsectionheader.CastSectionHeaderView
-import com.zc.bakamitai.feature.details.presentation.component.characterrow.CharacterRowSkeletonView
-import com.zc.bakamitai.feature.details.presentation.component.characterrow.CharacterRowView
+import com.zc.bakamitai.feature.details.presentation.component.casttab.CastTabView
 import com.zc.bakamitai.feature.details.presentation.component.detailsheader.DetailsHeaderSkeletonView
 import com.zc.bakamitai.feature.details.presentation.component.detailsheader.DetailsHeaderView
 import com.zc.bakamitai.feature.details.presentation.component.detailstabs.DetailsTabsView
@@ -72,34 +67,19 @@ import com.zc.bakamitai.feature.details.presentation.component.episoderow.Episod
 import com.zc.bakamitai.feature.details.presentation.component.episoderow.component.resolutionrow.model.ResolutionTone
 import com.zc.bakamitai.feature.details.presentation.component.episoderow.component.resolutionrow.model.ResolutionUIModel
 import com.zc.bakamitai.feature.details.presentation.component.episoderow.model.EpisodeUIState
-import com.zc.bakamitai.feature.details.presentation.component.genrepills.GenrePillsSkeletonView
-import com.zc.bakamitai.feature.details.presentation.component.genrepills.GenrePillsView
-import com.zc.bakamitai.feature.details.presentation.component.mediainfocard.MediaInfoCardSkeletonView
-import com.zc.bakamitai.feature.details.presentation.component.mediainfocard.MediaInfoCardView
-import com.zc.bakamitai.feature.details.presentation.component.nextepisoderow.NextEpisodeRowView
-import com.zc.bakamitai.feature.details.presentation.component.staffrow.StaffRowSkeletonView
-import com.zc.bakamitai.feature.details.presentation.component.staffrow.StaffRowView
-import com.zc.bakamitai.feature.details.presentation.component.synopsiscard.SynopsisCardSkeletonView
-import com.zc.bakamitai.feature.details.presentation.component.synopsiscard.SynopsisCardView
-import com.zc.bakamitai.feature.details.presentation.component.titlescard.TitlesCardSkeletonView
-import com.zc.bakamitai.feature.details.presentation.component.titlescard.TitlesCardView
-import com.zc.bakamitai.feature.details.presentation.model.AniListUIState
-import com.zc.bakamitai.feature.details.presentation.model.CastPreviewUIModel
+import com.zc.bakamitai.feature.details.presentation.component.infotab.InfoTabSkeletonView
+import com.zc.bakamitai.feature.details.presentation.component.infotab.InfoTabView
 import com.zc.bakamitai.feature.details.presentation.model.DetailsHeaderUIModel
 import com.zc.bakamitai.feature.details.presentation.model.DetailsTab
 import com.zc.bakamitai.feature.details.presentation.model.DownloadSource
 import com.zc.bakamitai.feature.details.presentation.model.DownloadsUIState
-import com.zc.bakamitai.feature.details.presentation.model.MediaInfoUIModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
 private const val CONTENT_TYPE_HERO = "hero"
 private const val CONTENT_TYPE_TABS = "tabs"
 private const val CONTENT_TYPE_INFO = "info"
-private const val CONTENT_TYPE_CAST_HEADER = "cast-header"
-private const val CONTENT_TYPE_CHARACTER = "character"
-private const val CONTENT_TYPE_STAFF = "staff"
-private const val CONTENT_TYPE_ANILIST_STATE = "anilist-state"
+private const val CONTENT_TYPE_CAST = "cast"
 private const val CONTENT_TYPE_DOWNLOADS_HEADER = "downloads-header"
 private const val CONTENT_TYPE_DOWNLOADS_LOADING = "downloads-loading"
 private const val CONTENT_TYPE_DOWNLOADS_ERROR = "downloads-error"
@@ -108,8 +88,6 @@ private const val CONTENT_TYPE_GROUP = "group"
 private const val CONTENT_TYPE_EPISODE = "episode"
 private const val CONTENT_TYPE_LIMIT_NOTE = "limit-note"
 private const val SKELETON_EPISODE_COUNT = 4
-private const val SKELETON_CHARACTER_COUNT = 4
-private const val SKELETON_STAFF_COUNT = 3
 
 /** The lazy index of the tab row: right under the hero. */
 private const val TABS_INDEX = 1
@@ -261,16 +239,18 @@ private fun DetailsList(
     }
 }
 
-/** The callbacks of the tabs' content, remembered once per [DetailsIntent] sink. */
+/** Every callback of the content, built once per [DetailsIntent] sink. */
 @Immutable
 private class DetailsCallbacks(onIntent: (DetailsIntent) -> Unit) {
-    val onSynopsisToggle = { onIntent(DetailsIntent.SynopsisToggled) }
-    val onEpisodeToggle = { key: String -> onIntent(DetailsIntent.EpisodeToggled(key)) }
-    val onSourceClick = { source: DownloadSource, url: String -> onIntent(DetailsIntent.SourceClicked(source, url)) }
-    val onRetryEpisodes = { onIntent(DetailsIntent.RetryEpisodes) }
-    val onRetryAniList = { onIntent(DetailsIntent.RetryAniList) }
-    val onSeeAllCast = { onIntent(DetailsIntent.SeeAllCastClicked) }
-    val onOpenAniList = { onIntent(DetailsIntent.OpenAniListClicked) }
+    val bookmarkClick = { onIntent(DetailsIntent.BookmarkClicked) }
+    val tabSelect = { tab: DetailsTab -> onIntent(DetailsIntent.TabSelected(tab)) }
+    val synopsisToggle = { onIntent(DetailsIntent.SynopsisToggled) }
+    val retryAniList = { onIntent(DetailsIntent.RetryAniList) }
+    val seeAllClick = { onIntent(DetailsIntent.SeeAllCastClicked) }
+    val openAniListClick = { onIntent(DetailsIntent.OpenAniListClicked) }
+    val episodeToggle = { key: String -> onIntent(DetailsIntent.EpisodeToggled(key)) }
+    val sourceClick = { source: DownloadSource, url: String -> onIntent(DetailsIntent.SourceClicked(source, url)) }
+    val retryEpisodes = { onIntent(DetailsIntent.RetryEpisodes) }
 }
 
 @Composable
@@ -281,231 +261,66 @@ private fun DetailsContent(
     onIntent: (DetailsIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val onBookmarkClick = remember(onIntent) { { onIntent(DetailsIntent.BookmarkClicked) } }
-    val onTabSelected = remember(onIntent) { { tab: DetailsTab -> onIntent(DetailsIntent.TabSelected(tab)) } }
-    val callbacks = remember(onIntent) { DetailsCallbacks(onIntent) }
+    val spacing = BakaMitaiTheme.spacing
+    val on = remember(onIntent) { DetailsCallbacks(onIntent) }
     // A tab starts at its top: when the list is scrolled past the tab row, it scrolls back to it.
     LaunchedEffect(state.selectedTab) {
         if (listState.firstVisibleItemIndex > TABS_INDEX) listState.scrollToItem(TABS_INDEX)
     }
     DetailsList(listState = listState, modifier = modifier) { horizontalPadding ->
+        val tabPadding = Modifier.padding(start = horizontalPadding, end = horizontalPadding, top = spacing.md)
         item(key = CONTENT_TYPE_HERO, contentType = CONTENT_TYPE_HERO) {
             DetailsHeaderView(
                 model = header,
                 isBookmarked = state.isBookmarked,
-                onBookmarkClick = onBookmarkClick,
+                onBookmarkClick = on.bookmarkClick,
                 contentPadding = horizontalPadding,
             )
         }
-        tabRow(selected = state.selectedTab, horizontalPadding = horizontalPadding, onTabSelected = onTabSelected)
+        // Pinned under the bar once the hero scrolls away; full width, so nothing shows beside it.
+        stickyHeader(key = CONTENT_TYPE_TABS, contentType = CONTENT_TYPE_TABS) {
+            Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+                DetailsTabsView(
+                    selected = state.selectedTab,
+                    onTabSelect = on.tabSelect,
+                    modifier = Modifier.padding(horizontal = horizontalPadding),
+                )
+            }
+        }
         when (state.selectedTab) {
-            DetailsTab.INFO -> infoTabItems(state, header.synopsis, horizontalPadding, callbacks)
-            DetailsTab.CAST -> castTabItems(state.aniList, horizontalPadding, callbacks)
-            DetailsTab.EPISODES -> episodesTabItems(state.downloads, horizontalPadding, callbacks)
-        }
-    }
-}
-
-/** The tab row, pinned under the bar once the hero scrolls away; full width, so nothing shows beside it. */
-private fun LazyListScope.tabRow(selected: DetailsTab, horizontalPadding: Dp, onTabSelected: (DetailsTab) -> Unit) {
-    stickyHeader(key = CONTENT_TYPE_TABS, contentType = CONTENT_TYPE_TABS) {
-        Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
-            DetailsTabsView(
-                selected = selected,
-                onTabSelected = onTabSelected,
-                modifier = Modifier.padding(horizontal = horizontalPadding),
-            )
-        }
-    }
-}
-
-/**
- * Info: AniList's titles, key facts, next episode, synopsis (else SubsPlease's) and genres, then the credit. While
- * nothing is cached: a skeleton; with no AniList entry or a failure: SubsPlease's synopsis, then why.
- */
-private fun LazyListScope.infoTabItems(
-    state: DetailsState,
-    subsPleaseSynopsis: UiText?,
-    horizontalPadding: Dp,
-    callbacks: DetailsCallbacks,
-) {
-    val aniList = state.aniList
-    item(key = "info-${aniList::class.simpleName}", contentType = CONTENT_TYPE_INFO) {
-        val itemModifier = Modifier.padding(
-            start = horizontalPadding,
-            end = horizontalPadding,
-            top = BakaMitaiTheme.spacing.md,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(BakaMitaiTheme.spacing.md), modifier = itemModifier) {
-            when (aniList) {
-                is AniListUIState.Content -> InfoContent(
-                    info = aniList.info,
+            DetailsTab.INFO -> item(key = CONTENT_TYPE_INFO, contentType = CONTENT_TYPE_INFO) {
+                InfoTabView(
+                    state = state.aniList,
+                    subsPleaseSynopsis = header.synopsis,
                     isSynopsisExpanded = state.isSynopsisExpanded,
-                    callbacks = callbacks,
-                )
-
-                AniListUIState.Loading -> {
-                    InfoTabSkeleton()
-                    AniListAttributionView(onOpenClick = null)
-                }
-
-                AniListUIState.NoMatch -> {
-                    SynopsisCardView(subsPleaseSynopsis, state.isSynopsisExpanded, callbacks.onSynopsisToggle)
-                    EmptyStateView(
-                        icon = Icons.Outlined.SearchOff,
-                        title = UiText.StringResource(StringResource.anilist_no_match_title),
-                        message = UiText.StringResource(StringResource.anilist_no_match_message),
-                    )
-                }
-
-                is AniListUIState.Error -> {
-                    SynopsisCardView(subsPleaseSynopsis, state.isSynopsisExpanded, callbacks.onSynopsisToggle)
-                    ErrorView(
-                        model = aniList.error,
-                        onRetry = callbacks.onRetryAniList,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun InfoContent(info: MediaInfoUIModel, isSynopsisExpanded: Boolean, callbacks: DetailsCallbacks) {
-    if (info.titles.isNotEmpty()) TitlesCardView(titles = info.titles)
-    MediaInfoCardView(facts = info.facts)
-    info.nextEpisode?.let { NextEpisodeRowView(model = it) }
-    SynopsisCardView(synopsis = info.synopsis, isExpanded = isSynopsisExpanded, onToggle = callbacks.onSynopsisToggle)
-    if (info.genres.isNotEmpty()) GenrePillsView(genres = info.genres)
-    AniListAttributionView(onOpenClick = callbacks.onOpenAniList.takeIf { info.siteUrl != null })
-}
-
-/** The Info tab's first load: the titles, facts, synopsis and genres in their places. */
-@Composable
-private fun InfoTabSkeleton(modifier: Modifier = Modifier) {
-    SkeletonView(modifier = modifier) { InfoTabPlaceholders() }
-}
-
-/** [InfoTabSkeleton]'s placeholders, for a caller already inside a `SkeletonView`. */
-@Composable
-private fun InfoTabPlaceholders(modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(BakaMitaiTheme.spacing.md)) {
-        TitlesCardSkeletonView()
-        MediaInfoCardSkeletonView()
-        SynopsisCardSkeletonView()
-        GenrePillsSkeletonView()
-    }
-}
-
-/**
- * Cast & Staff: the first 8 characters ("See all" when AniList has more) and 6 staff. While nothing is cached: a
- * skeleton under the real headers; no entry or no cast: the empty view; a failure: the error view.
- */
-private fun LazyListScope.castTabItems(aniList: AniListUIState, horizontalPadding: Dp, callbacks: DetailsCallbacks) {
-    val padding = Modifier.padding(start = horizontalPadding, end = horizontalPadding, top = BakaMitaiTheme.spacing.md)
-    val cast = (aniList as? AniListUIState.Content)?.cast
-    when {
-        aniList is AniListUIState.Loading -> item(key = "cast-loading", contentType = CONTENT_TYPE_ANILIST_STATE) {
-            CastTabSkeleton(modifier = padding)
-        }
-
-        aniList is AniListUIState.Error -> item(key = "cast-error", contentType = CONTENT_TYPE_ANILIST_STATE) {
-            ErrorView(model = aniList.error, onRetry = callbacks.onRetryAniList, modifier = padding.fillMaxWidth())
-        }
-
-        cast == null || (cast.characters.isEmpty() && cast.staff.isEmpty()) ->
-            item(key = "cast-empty", contentType = CONTENT_TYPE_ANILIST_STATE) {
-                EmptyStateView(
-                    icon = Icons.Outlined.Groups,
-                    title = UiText.StringResource(StringResource.cast_empty_title),
-                    message = UiText.StringResource(StringResource.cast_empty_message),
-                    modifier = padding,
+                    onSynopsisToggle = on.synopsisToggle,
+                    onOpenAniListClick = on.openAniListClick,
+                    onRetry = on.retryAniList,
+                    modifier = tabPadding,
                 )
             }
 
-        else -> castItems(cast, horizontalPadding, callbacks.onSeeAllCast)
-    }
-}
+            DetailsTab.CAST -> item(key = CONTENT_TYPE_CAST, contentType = CONTENT_TYPE_CAST) {
+                CastTabView(
+                    state = state.aniList,
+                    onSeeAllClick = on.seeAllClick,
+                    onRetry = on.retryAniList,
+                    modifier = tabPadding,
+                )
+            }
 
-private fun LazyListScope.castItems(cast: CastPreviewUIModel, horizontalPadding: Dp, onSeeAllClick: () -> Unit) {
-    val rowPadding = Modifier.padding(
-        start = horizontalPadding,
-        end = horizontalPadding,
-        bottom = BakaMitaiTheme.spacing.sm,
-    )
-    if (cast.characters.isNotEmpty()) {
-        item(key = "characters-header", contentType = CONTENT_TYPE_CAST_HEADER) {
-            CastSectionHeaderView(
-                title = UiText.StringResource(StringResource.cast_section_characters),
-                onSeeAllClick = onSeeAllClick.takeIf { cast.hasMoreCharacters },
-                modifier = Modifier.padding(horizontal = horizontalPadding, vertical = BakaMitaiTheme.spacing.sm),
+            DetailsTab.EPISODES -> downloadsItems(
+                downloads = state.downloads,
+                horizontalPadding = horizontalPadding,
+                onEpisodeToggle = on.episodeToggle,
+                onSourceClick = on.sourceClick,
+                onRetry = on.retryEpisodes,
             )
-        }
-        items(items = cast.characters, key = { "character-${it.id}" }, contentType = { CONTENT_TYPE_CHARACTER }) {
-            CharacterRowView(model = it, modifier = rowPadding)
-        }
-    }
-    if (cast.staff.isNotEmpty()) {
-        item(key = "staff-header", contentType = CONTENT_TYPE_CAST_HEADER) {
-            CastSectionHeaderView(
-                title = UiText.StringResource(StringResource.cast_section_staff),
-                onSeeAllClick = null,
-                modifier = Modifier.padding(horizontal = horizontalPadding, vertical = BakaMitaiTheme.spacing.sm),
-            )
-        }
-        items(items = cast.staff, key = { "staff-${it.key}" }, contentType = { CONTENT_TYPE_STAFF }) {
-            StaffRowView(model = it, modifier = rowPadding)
         }
     }
 }
 
-/** The Cast & Staff tab's first load: both real headers over row skeletons. */
-@Composable
-private fun CastTabSkeleton(modifier: Modifier = Modifier) {
-    SkeletonView(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(BakaMitaiTheme.spacing.sm)) {
-            CastSectionHeaderView(
-                title = UiText.StringResource(StringResource.cast_section_characters),
-                onSeeAllClick = null,
-            )
-            repeat(SKELETON_CHARACTER_COUNT) { CharacterRowSkeletonView() }
-            CastSectionHeaderView(
-                title = UiText.StringResource(StringResource.cast_section_staff),
-                onSeeAllClick = null,
-            )
-            repeat(SKELETON_STAFF_COUNT) { StaffRowSkeletonView() }
-        }
-    }
-}
-
-/** Episodes: the downloads header and section, as before the tabs (docs/4-details.md §2.5). */
-private fun LazyListScope.episodesTabItems(
-    downloads: DownloadsUIState,
-    horizontalPadding: Dp,
-    callbacks: DetailsCallbacks,
-) {
-    item(key = CONTENT_TYPE_DOWNLOADS_HEADER, contentType = CONTENT_TYPE_DOWNLOADS_HEADER) {
-        DownloadsHeaderView(
-            countLabel = (downloads as? DownloadsUIState.Content)?.countLabel,
-            modifier = Modifier.padding(
-                start = horizontalPadding,
-                end = horizontalPadding,
-                top = BakaMitaiTheme.spacing.lg,
-                bottom = BakaMitaiTheme.spacing.md,
-            ),
-        )
-    }
-    downloadsItems(
-        downloads = downloads,
-        horizontalPadding = horizontalPadding,
-        onEpisodeToggle = callbacks.onEpisodeToggle,
-        onSourceClick = callbacks.onSourceClick,
-        onRetry = callbacks.onRetryEpisodes,
-    )
-}
-
-/** The downloads section under its header: a skeleton, an error, the empty state, or the groups and rows. */
+/** The Episodes tab: the downloads header, then a skeleton, an error, the empty state, or the groups and rows. */
 private fun LazyListScope.downloadsItems(
     downloads: DownloadsUIState,
     horizontalPadding: Dp,
@@ -513,11 +328,16 @@ private fun LazyListScope.downloadsItems(
     onSourceClick: (DownloadSource, String) -> Unit,
     onRetry: () -> Unit,
 ) {
+    item(key = CONTENT_TYPE_DOWNLOADS_HEADER, contentType = CONTENT_TYPE_DOWNLOADS_HEADER) {
+        DownloadsHeaderView(
+            countLabel = (downloads as? DownloadsUIState.Content)?.countLabel,
+            modifier = Modifier
+                .padding(horizontal = horizontalPadding)
+                .padding(top = BakaMitaiTheme.spacing.lg, bottom = BakaMitaiTheme.spacing.md),
+        )
+    }
     when (downloads) {
-        DownloadsUIState.Loading -> item(
-            key = CONTENT_TYPE_DOWNLOADS_LOADING,
-            contentType = CONTENT_TYPE_DOWNLOADS_LOADING,
-        ) {
+        DownloadsUIState.Loading -> item(CONTENT_TYPE_DOWNLOADS_LOADING, contentType = CONTENT_TYPE_DOWNLOADS_LOADING) {
             SkeletonView(modifier = Modifier.padding(horizontal = horizontalPadding)) {
                 Column(verticalArrangement = Arrangement.spacedBy(BakaMitaiTheme.spacing.sm)) {
                     repeat(SKELETON_EPISODE_COUNT) { EpisodeRowSkeletonView() }
@@ -525,17 +345,11 @@ private fun LazyListScope.downloadsItems(
             }
         }
 
-        is DownloadsUIState.Error -> item(
-            key = CONTENT_TYPE_DOWNLOADS_ERROR,
-            contentType = CONTENT_TYPE_DOWNLOADS_ERROR,
-        ) {
+        is DownloadsUIState.Error -> item(CONTENT_TYPE_DOWNLOADS_ERROR, contentType = CONTENT_TYPE_DOWNLOADS_ERROR) {
             ErrorView(model = downloads.error, onRetry = onRetry, modifier = Modifier.fillMaxWidth())
         }
 
-        DownloadsUIState.Empty -> item(
-            key = CONTENT_TYPE_DOWNLOADS_EMPTY,
-            contentType = CONTENT_TYPE_DOWNLOADS_EMPTY,
-        ) {
+        DownloadsUIState.Empty -> item(key = CONTENT_TYPE_DOWNLOADS_EMPTY, contentType = CONTENT_TYPE_DOWNLOADS_EMPTY) {
             EmptyStateView(
                 icon = Icons.Outlined.VideoLibrary,
                 title = UiText.StringResource(StringResource.details_no_episodes_title),
@@ -609,12 +423,12 @@ private fun DetailsSkeleton(modifier: Modifier = Modifier) {
             item(contentType = CONTENT_TYPE_TABS) {
                 DetailsTabsView(
                     selected = DetailsTab.INFO,
-                    onTabSelected = {},
+                    onTabSelect = {},
                     modifier = Modifier.padding(horizontal = horizontalPadding),
                 )
             }
             item(contentType = CONTENT_TYPE_INFO) {
-                InfoTabPlaceholders(
+                InfoTabSkeletonView(
                     modifier = Modifier.padding(
                         start = horizontalPadding,
                         end = horizontalPadding,

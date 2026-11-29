@@ -1,8 +1,8 @@
 package com.zc.bakamitai.feature.details.presentation.mapper
 
 import com.zc.bakamitai.feature.anilist.domain.model.AniListMedia
-import com.zc.bakamitai.feature.details.presentation.component.characterrow.mapper.toUIModel
-import com.zc.bakamitai.feature.details.presentation.component.staffrow.mapper.toStaffUIModels
+import com.zc.bakamitai.feature.details.presentation.component.casttab.component.characterrow.mapper.toUIModel
+import com.zc.bakamitai.feature.details.presentation.component.casttab.component.staffrow.mapper.toStaffUIModels
 import com.zc.bakamitai.feature.details.presentation.model.CastPreviewUIModel
 import kotlinx.collections.immutable.toImmutableList
 
