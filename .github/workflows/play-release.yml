@@ -2,7 +2,8 @@ name: Play release
 
 # Push v<versionName>-<versionCode>-<track> for a testing track (internal, alpha or beta), e.g.
 # v1.0.1-3-alpha: builds the release bundle with that version, signs it with the upload key and
-# uploads it to that track. Production tags go to play-promote.yml instead.
+# uploads it to that track, then creates the tag's GitHub release as a pre-release. Production tags
+# go to play-promote.yml instead.
 # See docs/8-play-release.md.
 # Every v<x.y.z>-<code>-<track> tag except production triggers this, so a mistyped track
 # (v1.0.1-3-alhpa) fails with a clear error instead of running nothing.
@@ -176,3 +177,42 @@ jobs:
 
       - name: Summary
         run: echo "Built and published $VERSION_NAME ($VERSION_CODE) to $TRACK." >> "$GITHUB_STEP_SUMMARY"
+
+  # The tag's GitHub release, as a pre-release: the tag's notes (Play's "What's new"), then GitHub's
+  # generated notes since the latest full release. Runs only once Play has the build, holds no
+  # secrets, and is the only job that may write to the repository. A re-run keeps an existing release.
+  github-release:
+    needs: [parse, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      TRACK: ${{ needs.parse.outputs.track }}
+      VERSION_NAME: ${{ needs.parse.outputs.version_name }}
+      VERSION_CODE: ${{ needs.parse.outputs.version_code }}
+    steps:
+      - name: Create the GitHub release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::$TAG already has a GitHub release; leaving it as it is."
+            exit 0
+          fi
+          # The same notes as "Release notes from the tag": an annotated tag's message, else the default.
+          sha=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq 'select(.object.type == "tag") | .object.sha')
+          notes=""
+          [ -z "$sha" ] || notes=$(gh api "repos/$GH_REPO/git/tags/$sha" --jq .message)
+          [ -n "$notes" ] || notes="Bug fixes and improvements."
+          # No full release yet: GitHub picks the starting point itself.
+          since=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2> /dev/null) || since=""
+          gh release create "$TAG" \
+            --verify-tag \
+            --prerelease \
+            --title "$VERSION_NAME ($VERSION_CODE) $TRACK" \
+            --notes "$(printf '%s\n\nGoogle Play: %s track, version code %s.\n' "$notes" "$TRACK" "$VERSION_CODE")" \
+            --generate-notes \
+            ${since:+--notes-start-tag "$since"}
+          echo "Created the GitHub release for $TAG." >> "$GITHUB_STEP_SUMMARY"
