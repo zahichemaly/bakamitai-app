@@ -5,13 +5,16 @@ import com.zc.bakamitai.common.ui.component.error.model.ErrorUIModel
 import com.zc.bakamitai.common.ui.resource.StringResource
 import com.zc.bakamitai.common.ui.text.UiText
 
-/** An AniList failure for the Info and Cast tabs: the shared error texts name SubsPlease, these name AniList. */
+/**
+ * A failure to load a show's extra details (Info and Cast tabs, Cast screen, refresh snackbar). The texts name no
+ * service: the shared ones name SubsPlease, and the data source is an implementation detail for the user.
+ */
 fun Throwable.toAniListErrorUIModel(): ErrorUIModel = ErrorUIModel(
     message = UiText.StringResource(
         when (this) {
-            DomainError.Network, DomainError.Timeout -> StringResource.anilist_error_network
-            DomainError.RateLimited -> StringResource.anilist_error_rate_limited
-            else -> StringResource.anilist_error_generic
+            DomainError.Network, DomainError.Timeout -> StringResource.details_info_error_network
+            DomainError.RateLimited -> StringResource.details_info_error_busy
+            else -> StringResource.error_generic
         },
     ),
     isRetryable = true,

@@ -162,7 +162,7 @@ class DetailsViewModelTest {
         val viewModel = loadedViewModel()
 
         val error = assertIs<AniListUIState.Error>(viewModel.state.value.aniList)
-        assertEquals(UiText.StringResource(StringResource.anilist_error_network), error.error.message)
+        assertEquals(UiText.StringResource(StringResource.details_info_error_network), error.error.message)
 
         aniList.failNetwork = false
         viewModel.onIntent(DetailsIntent.RetryAniList)

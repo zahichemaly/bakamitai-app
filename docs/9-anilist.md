@@ -43,7 +43,7 @@ Stack, top to bottom, inside the column:
 
 - **Loading (no cache):** one `SkeletonView` mirroring the stack above (`InfoTabSkeletonView`: a three-row titles card, a five-row facts card, three synopsis lines, five pill blocks); the attribution is static, so it stays real.
 - **Refreshing with a cache:** the cached content shows, no indicator (the Details pull-to-refresh already shows its own).
-- **No AniList match:** the SubsPlease synopsis card (as before) and, under it, an `EmptyStateView` ("No AniList info for this show yet"; icon `Icons.Outlined.SearchOff`).
+- **No AniList match:** the SubsPlease synopsis card (as before) and, under it, an `EmptyStateView` ("No more details yet"; icon `Icons.Outlined.SearchOff`).
 - **Error (no cache):** the existing `ErrorView` with Retry under the tab row (the SubsPlease header stays). With a cache, a failed refresh is a snackbar (`DetailsEffect.ShowError`) and the cache stays.
 
 ### 2.3 Cast & Staff tab (new)
@@ -524,7 +524,7 @@ Steps 1 to 21 are done except two device checks: no emulator or device was conne
 - `AniListDao` is split into `AniListMatchDao` and `AniListMediaDao` (Detekt's function limit); `saveMedia` still writes the match row in its transaction. The schema is unchanged (version 1, committed).
 - **Title overlay:** the list ViewModels keep SubsPlease's titles in their own state and lay the overrides over the UI models last (`withTitles`, one mapper per screen, `common/ui/mapper/TitleUIModelMapper.kt`), instead of re-mapping domain data. All Shows re-filters with the English titles while a query is typed; Bookmarks sorts in `ObserveBookmarksUseCase`; alerts read `GetTitleOverridesUseCase` in `ApplyReleaseCheckUseCase`.
 - **Scroll hook:** `ReportVisibleSlugs` takes `slugsAt: (Int) -> List<String>`, so Home's carousel item reports all its shows; a new list lambda re-reports the window.
-- **Details:** the Info and Cast & Staff tabs are components (`InfoTabView`, `CastTabView`) that own their sub-components, so the Screen file stays under Detekt's limits; each tab is one lazy item (the Episodes tab keeps its rows lazy). Tabs switch without `AnimatedContent`. AniList failures use their own messages (`toAniListErrorUIModel`: the shared ones name SubsPlease). "Open on AniList" reuses `DetailsEffect.OpenWebLink`. A failed refresh reads the cache itself to choose snackbar or error view.
+- **Details:** the Info and Cast & Staff tabs are components (`InfoTabView`, `CastTabView`) that own their sub-components, so the Screen file stays under Detekt's limits; each tab is one lazy item (the Episodes tab keeps its rows lazy). Tabs switch without `AnimatedContent`. Failure, no-match and empty texts never name AniList or SubsPlease (owner's request, 2026-11-29): `toAniListErrorUIModel` maps to "Can't load this show's details…", "Too many requests right now…" or the shared `error_generic`, the no-match state reads "No more details yet", and the empty cast "No characters are listed for this show yet." Only the Info tab's credit ("Data from AniList", "Open on AniList") names AniList, as its terms ask. "Open on AniList" reuses `DetailsEffect.OpenWebLink`. A failed refresh reads the cache itself to choose snackbar or error view.
 - **Cast screen:** one `LazyVerticalGrid(GridCells.Adaptive(360.dp))` for every width; the title is AniList's (English while the switch is on, else romaji), since the Cast screen has only the slug.
 
 ### First pass (sandbox, no network)

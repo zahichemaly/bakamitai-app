@@ -74,8 +74,8 @@ fun InfoTabView(
                 )
                 EmptyStateView(
                     icon = Icons.Outlined.SearchOff,
-                    title = UiText.StringResource(StringResource.anilist_no_match_title),
-                    message = UiText.StringResource(StringResource.anilist_no_match_message),
+                    title = UiText.StringResource(StringResource.details_info_none_title),
+                    message = UiText.StringResource(StringResource.details_info_none_message),
                 )
             }
 
@@ -164,7 +164,7 @@ private class InfoTabPreviewProvider : PreviewParameterProvider<AniListUIState> 
         AniListUIState.Loading,
         AniListUIState.NoMatch,
         AniListUIState.Error(
-            ErrorUIModel(UiText.StringResource(StringResource.anilist_error_network), isRetryable = true),
+            ErrorUIModel(UiText.StringResource(StringResource.details_info_error_network), isRetryable = true),
         ),
     )
 }

@@ -157,7 +157,7 @@ private class CastTabPreviewProvider : PreviewParameterProvider<AniListUIState> 
         AniListUIState.Loading,
         cast(characters = emptyList(), staff = emptyList()),
         AniListUIState.Error(
-            ErrorUIModel(UiText.StringResource(StringResource.anilist_error_network), isRetryable = true),
+            ErrorUIModel(UiText.StringResource(StringResource.details_info_error_network), isRetryable = true),
         ),
     )
 }

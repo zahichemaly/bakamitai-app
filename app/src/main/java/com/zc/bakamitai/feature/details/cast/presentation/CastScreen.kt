@@ -269,7 +269,7 @@ private class CastStatePreviewProvider : PreviewParameterProvider<CastState> {
         content.copy(hasLoadMoreError = true),
         CastState(
             isLoading = false,
-            error = ErrorUIModel(UiText.StringResource(StringResource.anilist_error_network), isRetryable = true),
+            error = ErrorUIModel(UiText.StringResource(StringResource.details_info_error_network), isRetryable = true),
         ),
         CastState(title = UiText.StringValue("Sousou no Frieren"), isLoading = false),
     )
